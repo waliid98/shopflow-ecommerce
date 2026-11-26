@@ -1,0 +1,62 @@
+# Environment files and credentials
+.env
+.env.*
+!.env.example
+*.local
+auth.json
+.netrc
+.npmrc.local
+*.pem
+*.key
+*.p12
+*.pfx
+.aws/
+.ssh/
+
+# Dependencies and generated assets
+node_modules/
+vendor/
+dist/
+dist-ssr/
+coverage/
+/backend/public/build/
+/backend/public/hot
+/backend/public/storage
+
+# Laravel runtime and local database files
+*.log
+*.sqlite*
+*.sql
+.phpunit.cache/
+.phpunit.result.cache
+/backend/bootstrap/cache/*
+!/backend/bootstrap/cache/.gitignore
+/backend/storage/logs/*
+!/backend/storage/logs/.gitignore
+/backend/storage/framework/**/*
+!/backend/storage/framework/**/
+!/backend/storage/framework/**/.gitignore
+/backend/storage/app/**/*
+!/backend/storage/app/**/
+!/backend/storage/app/**/.gitignore
+
+# Local editor and assistant files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+.agents/
+.codex/
+.claude/
+.cursor/
+AGENTS.md
+CLAUDE.md
+
+# Unused starter documentation and artwork
+/backend/README.md
+/frontend/README.md
+/frontend/public/favicon.svg
+/frontend/public/icons.svg
+/frontend/src/assets/hero.png
+/frontend/src/assets/react.svg
+/frontend/src/assets/vite.svg
