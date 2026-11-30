@@ -1,9 +1,11 @@
 
 <?php
 
+use App\Http\Controllers\Api\AddressController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\CartController;
 use App\Http\Controllers\Api\CategoryController;
+use App\Http\Controllers\Api\OrderController;
 use App\Http\Controllers\Api\ProductController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -36,6 +38,20 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::patch('/items/{id}', 'update')->whereNumber('id');
         Route::delete('/items/{id}', 'destroy')->whereNumber('id');
         Route::delete('/', 'clear');
+    });
+
+    Route::prefix('addresses')->controller(AddressController::class)->group(function () {
+        Route::get('/', 'index');
+        Route::post('/', 'store');
+        Route::patch('/{id}', 'update')->whereNumber('id');
+        Route::delete('/{id}', 'destroy')->whereNumber('id');
+    });
+
+    Route::prefix('orders')->controller(OrderController::class)->group(function () {
+        Route::post('/', 'store');
+        Route::get('/', 'index');
+        Route::get('/{id}', 'show')->whereNumber('id');
+        Route::patch('/{id}/cancel', 'cancel')->whereNumber('id');
     });
 
     Route::get('/user', fn (Request $request) => $request->user());

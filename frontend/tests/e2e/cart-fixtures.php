@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\DB;
 
 $mode = $argv[1] ?? '';
 $tag = $argv[2] ?? '';
-if (PHP_SAPI !== 'cli' || ! in_array($mode, ['setup', 'cleanup'], true) || ! preg_match('/^[a-f0-9]{32}$/D', $tag)) {
+if (PHP_SAPI !== 'cli' || ! in_array($mode, ['setup', 'cleanup', 'lock', 'overflow', 'reset-stock'], true) || ! preg_match('/^[a-f0-9]{32}$/D', $tag)) {
     exit(1);
 }
 
@@ -24,22 +24,50 @@ $emails = ["cart-e2e-a-$tag@example.test", "cart-e2e-b-$tag@example.test"];
 $slug = "cart-e2e-$tag";
 $productSlugs = ["$slug-a", "$slug-b"];
 
+if ($mode === 'lock') {
+    DB::transaction(function () use ($productSlugs) {
+        Product::where('slug', $productSlugs[0])->lockForUpdate()->firstOrFail();
+        fwrite(STDOUT, "LOCKED\n");
+        fflush(STDOUT);
+        fgets(STDIN);
+    });
+    exit;
+}
+
+if (in_array($mode, ['overflow', 'reset-stock'], true)) {
+    $product = Product::where('slug', $productSlugs[1])->firstOrFail();
+    $product->update(['stock' => $mode === 'overflow' ? 4294967295 : 4]);
+    echo json_encode(['stock' => $product->stock], JSON_THROW_ON_ERROR);
+    exit;
+}
+
 if ($mode === 'cleanup') {
-    DB::transaction(function () use ($emails, $slug, $productSlugs) {
-        foreach (User::whereIn('email', $emails)->get() as $user) {
+    $remaining = DB::transaction(function () use ($emails, $slug, $productSlugs) {
+        $users = User::whereIn('email', $emails)->get();
+        $userIds = $users->modelKeys();
+        $orderIds = DB::table('orders')->whereIn('user_id', $userIds)->pluck('id');
+        $cartIds = DB::table('carts')->whereIn('user_id', $userIds)->pluck('id');
+
+        foreach ($users as $user) {
             $user->tokens()->delete();
             $user->delete();
         }
 
         Product::whereIn('slug', $productSlugs)->delete();
         Category::where('slug', $slug)->delete();
+
+        return User::whereIn('email', $emails)->count()
+            + Product::whereIn('slug', $productSlugs)->count()
+            + Category::where('slug', $slug)->count()
+            + DB::table('personal_access_tokens')->where('tokenable_type', (new User)->getMorphClass())->whereIn('tokenable_id', $userIds)->count()
+            + DB::table('addresses')->whereIn('user_id', $userIds)->count()
+            + DB::table('orders')->whereIn('user_id', $userIds)->count()
+            + DB::table('order_items')->whereIn('order_id', $orderIds)->count()
+            + DB::table('carts')->whereIn('user_id', $userIds)->count()
+            + DB::table('cart_items')->whereIn('cart_id', $cartIds)->count();
     });
 
-    echo json_encode([
-        'remaining' => User::whereIn('email', $emails)->count()
-            + Product::whereIn('slug', $productSlugs)->count()
-            + Category::where('slug', $slug)->count(),
-    ], JSON_THROW_ON_ERROR);
+    echo json_encode(['remaining' => $remaining], JSON_THROW_ON_ERROR);
     exit;
 }
 

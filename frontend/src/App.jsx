@@ -4,6 +4,8 @@ import { AccountForm, PrivateRoute, Profile } from './Account'
 import AuthProvider from './AuthProvider'
 import CartPage from './CartPage'
 import CartProvider from './CartProvider'
+import Checkout from './Checkout'
+import { OrderDetail, Orders } from './Orders'
 import { Catalog, Home, ProductDetail } from './Catalog'
 import ShopLayout from './ShopLayout'
 
@@ -40,6 +42,10 @@ export default function App() {
               <Route element={<PrivateRoute />}>
                 <Route path="profil" element={<Profile />} />
                 <Route path="panier" element={<CartPage />} />
+                <Route path="checkout" element={<Checkout />} />
+                <Route path="commande/confirmation/:id" element={<OrderDetail confirmation />} />
+                <Route path="mes-commandes" element={<Orders />} />
+                <Route path="mes-commandes/:id" element={<OrderDetail />} />
               </Route>
               <Route path="*" element={<NotFound />} />
             </Route>

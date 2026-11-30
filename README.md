@@ -9,6 +9,7 @@ AgriNova is a Moroccan agricultural storefront built with Laravel and React. It 
 - Registration, login, profile access, and logout with Sanctum bearer tokens. Logout revokes the token used for the request.
 - Client and Admin roles. Public registration creates a Client account, and the Admin API route enforces a server-side authorization check.
 - Persistent cart for signed-in users, with quantity updates, item removal, a navbar quantity counter, and stock validation.
+- Checkout with saved Moroccan addresses and payment on delivery, plus order confirmation, history, tracking, and cancellation of pending orders.
 - Request validation, authentication rate limiting, and loading, error, and empty states in the storefront.
 
 ## Tech stack
@@ -89,6 +90,14 @@ Send `Accept: application/json` and use `Content-Type: application/json` for JSO
 | `PATCH /api/cart/items/{id}` | Authenticated | Replace a cart line's quantity with `quantity` |
 | `DELETE /api/cart/items/{id}` | Authenticated | Remove the specified cart line |
 | `DELETE /api/cart` | Authenticated | Remove all lines from the current user's cart |
+| `GET /api/addresses` | Authenticated | List saved addresses |
+| `POST /api/addresses` | Authenticated | Save an address |
+| `PATCH /api/addresses/{id}` | Authenticated | Update supplied address fields |
+| `DELETE /api/addresses/{id}` | Authenticated | Remove a saved address |
+| `POST /api/orders` | Authenticated | Purchase the current cart with `address_id` and `idempotency_key` |
+| `GET /api/orders` | Authenticated | List order summaries, 15 per page |
+| `GET /api/orders/{id}` | Authenticated | Read the purchase snapshot and order lines |
+| `PATCH /api/orders/{id}/cancel` | Authenticated | Cancel a pending order and restore stock |
 | `GET /api/admin/user` | Admin | Read the current Admin profile |
 
 Registration returns `201`, and login returns `200`. Both responses include `data.user`, `data.token`, and `data.token_type`. Common error responses include `401` for invalid credentials or missing authentication, `403` for insufficient permissions, `422` for validation failures, and `429` when the authentication rate limit is reached.
@@ -96,6 +105,18 @@ Registration returns `201`, and login returns `200`. Both responses include `dat
 All cart endpoints return `200` with the updated or current cart in `data`. It contains `items`, `item_count` (the sum of all quantities), and `total`. Each line includes its own `id`, `quantity`, `subtotal`, and product details including current price, stock, image, and active status. Prices, subtotals, and totals are decimal strings in MAD based on current catalog prices. An empty cart returns `{"data":{"items":[],"item_count":0,"total":"0.00"}}`.
 
 Send `product_id` and `quantity` as positive JSON integers, for example `{"product_id":8,"quantity":2}`. The API returns `422` for invalid quantities, unavailable products, or insufficient stock, and `404` for missing cart lines or lines owned by another user. Cart changes leave inventory counts intact. If stock falls or a product becomes inactive after it was added, its line remains visible and removable in the cart.
+
+## Checkout and order rules
+
+Run `php artisan migrate` from `backend/` on an existing installation. The two additive migrations create `addresses`, `orders`, and `order_items`.
+
+- Shipping is free for this phase (`0.00 MAD`) and limited to Morocco. An address requires `recipient`, `phone`, `line1`, `city`, and a five-digit string `postal_code`. The optional `line2` stores delivery details. The order records the selected address and account email at checkout.
+- Payment is collected on delivery (`cash_on_delivery`). The server calculates line totals and the subtotal from current product rows, adds the fixed shipping fee, and stores the result as decimal amounts in MAD. The checkout preview uses the cart estimate. The confirmation displays the amounts recorded by the server.
+- `POST /api/orders` accepts a numeric `address_id` and a UUID `idempotency_key`. A new order returns `201`. Replaying the same key and address returns the original order with `200`, including after the address is edited or removed. Using the same key with a different address returns `409`. An empty cart or unavailable stock returns `422`. Orders and addresses belonging to another user return `404`.
+- Checkout serializes against the same user's cart mutations and locks product rows in ID order. Order snapshots, stock deduction, and cart clearing commit together. Cancellation restores inventory in the same transaction as the status update. Order lines keep their historic names, quantities, and prices. Referenced products can be deactivated and are protected against physical deletion so inventory can still be restored.
+- Orders start as `pending`. The customer views support `pending`, `confirmed`, `shipped`, `delivered`, and `cancelled`. The customer can only move a pending order to `cancelled`. An ineligible cancellation, including a repeat, returns `409`. Confirmation, shipping, and delivery transitions are reserved for a later administration workflow.
+
+The storefront exposes `/checkout`, `/commande/confirmation/:id`, `/mes-commandes`, and `/mes-commandes/:id` after sign-in.
 
 ## Checks
 
@@ -157,10 +178,16 @@ Each run writes 21 full-page screenshots (home, catalog, product, cart, sign-in,
 | Viewports | Desktop 1440 × 900, tablet 768 × 1024, mobile 375 × 812 |
 | Network and console | Stock overflow produced the expected HTTP 422. No unexpected API or asset failures and no JavaScript exceptions |
 
+### Checkout on MySQL and Edge
+
+Apply migrations and keep Laravel on port 8000 and Vite on port 5173. From `backend/`, start a second Laravel process with `php artisan serve --host=127.0.0.1 --port=8001` against the same local MySQL database. From `frontend/`, run `npm run test:e2e:checkout`.
+
+The two Laravel processes let the suite hold a test product's row lock while sending competing HTTP requests. It verifies stock contention, duplicate checkout and cancellation requests, rollback, address and order isolation, recovery after a lost checkout response, and the browser flow on desktop, tablet, and mobile. It writes 12 screenshots and a JSON report to the ignored `cart-validation/checkout-<run-timestamp>/` directory. The fixture runner removes only its temporary records. Allow the login rate-limit window to expire between the cart and checkout suites if necessary.
+
 ## Roadmap
 
-- Checkout and payment integration.
-- Order history for customers and order management for administrators.
+- Online payment.
+- Order management for administrators.
 - Admin catalog management and product image uploads.
 
 ## Third-party notices

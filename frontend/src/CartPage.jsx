@@ -72,6 +72,7 @@ export default function CartPage() {
               Vider le panier
             </button>
             <p>Total <strong>{price.format(cart.total)}</strong></p>
+            <Link className="button button-dark" to="/checkout">Passer la commande</Link>
           </div>
         </>
       ) : (
