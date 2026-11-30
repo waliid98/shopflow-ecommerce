@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { Search, ShoppingBag, ShoppingCart, UserRound } from 'lucide-react'
 import { useAuth } from './auth-context'
+import { useCart } from './cart-context'
 
 function Brand() {
   return <Link className="brand" to="/"><span className="brand-icon"><ShoppingBag size={19} aria-hidden="true" /></span>ShopFlow</Link>
@@ -35,6 +36,8 @@ export default function ShopLayout() {
   const location = useLocation()
   const [params] = useSearchParams()
   const { status } = useAuth()
+  const cart = useCart()?.cart
+  const count = cart?.item_count
   const search = location.pathname === '/catalogue' ? params.get('search') || '' : ''
   const accountPath = status === 'guest' ? '/connexion' : '/profil'
 
@@ -59,7 +62,10 @@ export default function ShopLayout() {
           <div className="nav-search"><SearchForm key={search} initialValue={search} label="Rechercher dans la boutique" onSearch={searchCatalog} /></div>
           <div className="nav-actions">
             <Link className="nav-account" to={accountPath}><UserRound size={19} aria-hidden="true" /><span>Compte</span></Link>
-            <button className="cart-button" aria-label="Panier indisponible" type="button" disabled><ShoppingCart size={20} aria-hidden="true" /></button>
+            <NavLink className="cart-button" aria-label={count === undefined ? 'Panier' : `Panier, ${count} article${count === 1 ? '' : 's'}`} to="/panier">
+              <ShoppingCart size={20} aria-hidden="true" />
+              {count !== undefined && <span className="cart-count" aria-hidden="true">{count > 99 ? '99+' : count}</span>}
+            </NavLink>
           </div>
         </div>
       </header>

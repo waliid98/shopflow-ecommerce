@@ -22,3 +22,14 @@ export const getCurrentUser = async (token, signal) =>
   (await api.get('/user', { ...authorization(token), signal })).data
 
 export const revokeToken = (token) => api.post('/logout', null, authorization(token))
+
+export const getCart = async (token, signal) =>
+  (await api.get('/cart', { ...authorization(token), signal })).data.data
+export const addCartItem = async (token, productId, quantity) =>
+  (await api.post('/cart/items', { product_id: productId, quantity }, authorization(token))).data.data
+export const updateCartItem = async (token, id, quantity) =>
+  (await api.patch(`/cart/items/${id}`, { quantity }, authorization(token))).data.data
+export const removeCartItem = async (token, id) =>
+  (await api.delete(`/cart/items/${id}`, authorization(token))).data.data
+export const clearCart = async (token) =>
+  (await api.delete('/cart', authorization(token))).data.data

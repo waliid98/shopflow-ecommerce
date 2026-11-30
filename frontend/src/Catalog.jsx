@@ -4,6 +4,7 @@ import {
   BookOpen, ChevronLeft, ChevronRight, Dumbbell, Headphones, House, Package, Search, Shirt,
 } from 'lucide-react'
 import { getCategories, getProduct, getProducts } from './api/axios'
+import AddToCart from './AddToCart'
 import heroImage from './assets/shopflow-hero.png'
 import useRequest from './use-request'
 import { RequestStatus, SearchForm } from './ShopLayout'
@@ -19,7 +20,7 @@ const categoryIcons = {
 const price = new Intl.NumberFormat('fr-MA', { style: 'currency', currency: 'MAD' })
 const loadLatest = (signal) => getProducts({}, signal)
 
-function ProductImage({ product, detail = false }) {
+export function ProductImage({ product, detail = false }) {
   const [failed, setFailed] = useState(false)
   const Icon = categoryIcons[product.category?.slug] || Package
 
@@ -180,6 +181,7 @@ export function ProductDetail() {
             <h1>{product.name}</h1>
             <strong className="detail-price">{price.format(product.price)}</strong>
             <p className="stock">{product.stock > 0 ? `${product.stock} en stock` : 'Rupture de stock'}</p>
+            <AddToCart key={product.id} product={product} />
             {product.description && <section><h2>Description</h2><p>{product.description}</p></section>}
           </div>
         </article>

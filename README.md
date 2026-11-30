@@ -8,6 +8,7 @@ ShopFlow is a full-stack storefront built with Laravel and React. It includes a 
 - Public catalog with search, category filters, and server-side pagination.
 - Registration, login, profile access, and logout with Sanctum bearer tokens. Logout revokes the token used for the request.
 - Client and Admin roles. Public registration creates a Client account, and the Admin API route enforces a server-side authorization check.
+- Persistent cart for signed-in users, with quantity updates, item removal, a navbar quantity counter, and stock validation.
 - Request validation, authentication rate limiting, and loading, error, and empty states in the storefront.
 
 ## Tech stack
@@ -17,7 +18,7 @@ ShopFlow is a full-stack storefront built with Laravel and React. It includes a 
 | Backend | Laravel 13, PHP, Laravel Sanctum |
 | Frontend | React 19, React Router, Vite, Axios, Lucide |
 | Persistence | MySQL for local application data, SQLite in memory for Laravel tests |
-| Verification | PHPUnit, ESLint, Vite production build |
+| Verification | PHPUnit, ESLint, Vite production build, Playwright with an installed browser |
 
 `backend/` contains the Laravel API, migrations, seeders, and tests. `frontend/` contains the React storefront.
 
@@ -55,6 +56,8 @@ php artisan db:seed --class=ProductSeeder
 php artisan serve --host=127.0.0.1 --port=8000
 ```
 
+For an existing installation, run `php artisan migrate` to add the cart tables. The cart migrations preserve existing users and catalog data. Signed-in users can add items from a product page and manage them at `/panier`.
+
 From the project root in a second terminal, start React.
 
 ```sh
@@ -80,9 +83,18 @@ Send `Accept: application/json` and use `Content-Type: application/json` for JSO
 | `POST /api/login` | Public | Sign in with `email` and `password` |
 | `GET /api/user` | Authenticated | Read the current user and role |
 | `POST /api/logout` | Authenticated | Revoke the presented token and return `204` |
+| `GET /api/cart` | Authenticated | Read the current user's cart |
+| `POST /api/cart/items` | Authenticated | Add `quantity` units of `product_id`, merging with an existing line |
+| `PATCH /api/cart/items/{id}` | Authenticated | Replace a cart line's quantity with `quantity` |
+| `DELETE /api/cart/items/{id}` | Authenticated | Remove the specified cart line |
+| `DELETE /api/cart` | Authenticated | Remove all lines from the current user's cart |
 | `GET /api/admin/user` | Admin | Read the current Admin profile |
 
 Registration returns `201`, and login returns `200`. Both responses include `data.user`, `data.token`, and `data.token_type`. Common error responses include `401` for invalid credentials or missing authentication, `403` for insufficient permissions, `422` for validation failures, and `429` when the authentication rate limit is reached.
+
+All cart endpoints return `200` with the updated or current cart in `data`. It contains `items`, `item_count` (the sum of all quantities), and `total`. Each line includes its own `id`, `quantity`, `subtotal`, and product details including current price, stock, image, and active status. Prices, subtotals, and totals are decimal strings in MAD based on current catalog prices. An empty cart returns `{"data":{"items":[],"item_count":0,"total":"0.00"}}`.
+
+Send `product_id` and `quantity` as positive JSON integers, for example `{"product_id":8,"quantity":2}`. The API returns `422` for invalid quantities, unavailable products, or insufficient stock, and `404` for missing cart lines or lines owned by another user. Cart changes leave inventory counts intact. If stock falls or a product becomes inactive after it was added, its line remains visible and removable in the cart.
 
 ## Checks
 
@@ -92,6 +104,8 @@ Run the backend suite from `backend/`. The PHPUnit configuration uses an isolate
 php vendor/bin/phpunit
 ```
 
+If PHP on Windows has the SQLite extension installed but disabled, enable it for the test command with `php -d extension=pdo_sqlite vendor/bin/phpunit`.
+
 Run the frontend checks from `frontend/`.
 
 ```sh
@@ -99,9 +113,50 @@ npm run lint
 npm run build
 ```
 
+### Reproduce the cart end-to-end checks
+
+Use a local MySQL database configured in `backend/.env`, PHP on your `PATH`, the Composer dependencies, Node.js, and an installed Microsoft Edge browser. The lockfile includes `playwright-core` as a development dependency. The runner uses the installed browser in headless mode, so a Playwright browser download is unnecessary. On a machine with Chrome instead, set `SHOPFLOW_BROWSER=chrome` before running the test command (PowerShell uses `$env:SHOPFLOW_BROWSER = 'chrome'`).
+
+From the repository root, start Laravel in a first terminal.
+
+```sh
+cd backend
+php artisan migrate
+php artisan serve --host=127.0.0.1 --port=8000
+```
+
+In a second terminal, install the frontend dependencies and start Vite on the port used by the runner.
+
+```sh
+cd frontend
+npm ci
+npm run dev -- --host 127.0.0.1 --strictPort
+```
+
+In a third terminal, run the versioned Playwright checks.
+
+```sh
+cd frontend
+npm run test:e2e
+```
+
+The script exercises the real Laravel API and MySQL. It creates two temporary clients, a category, and two products with known stock and prices. It removes those fixtures and the test accounts' tokens and cart data when the run ends, including after a test failure. The demo catalog is optional. If repeated runs trigger the local login rate limit, wait one minute before retrying.
+
+Each run writes nine screenshots and a JSON report under `cart-validation/<run-timestamp>/` at the repository root. Git ignores this directory, so previous runs remain available locally. The report records the scenario outcomes, HTTP responses, browser console output, and asset failures.
+
+### Cart and stock validation results
+
+| Check | Result |
+| --- | --- |
+| MySQL migrations | 9 applied locally, including both cart migrations |
+| Laravel | 17 tests passed, 177 assertions |
+| React | ESLint and Vite production build passed |
+| Playwright in Microsoft Edge | 23 checks passed, including all 16 cart scenarios, three viewport checks, browser diagnostics, and fixture cleanup |
+| Viewports | Desktop 1440 × 900, tablet 768 × 1024, mobile 375 × 812 |
+| Network and console | Stock overflow produced the expected HTTP 422. No unexpected API or asset failures and no JavaScript exceptions |
+
 ## Roadmap
 
-- Shopping cart and stock checks.
 - Checkout and payment integration.
 - Order history for customers and order management for administrators.
 - Admin catalog management and product image uploads.

@@ -2,6 +2,7 @@
 <?php
 
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\CartController;
 use App\Http\Controllers\Api\CategoryController;
 use App\Http\Controllers\Api\ProductController;
 use Illuminate\Http\Request;
@@ -29,6 +30,14 @@ Route::middleware('throttle:5,1')->group(function () {
 });
 
 Route::middleware('auth:sanctum')->group(function () {
+    Route::prefix('cart')->controller(CartController::class)->group(function () {
+        Route::get('/', 'show');
+        Route::post('/items', 'store');
+        Route::patch('/items/{id}', 'update')->whereNumber('id');
+        Route::delete('/items/{id}', 'destroy')->whereNumber('id');
+        Route::delete('/', 'clear');
+    });
+
     Route::get('/user', fn (Request $request) => $request->user());
     Route::post('/logout', [AuthController::class, 'logout']);
     Route::get('/admin/user', fn (Request $request) => $request->user())

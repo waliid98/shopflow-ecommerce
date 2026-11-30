@@ -54,7 +54,7 @@ export default function AuthProvider({ children }) {
   }
 
   return (
-    <AuthContext.Provider value={{ user: session.user, status: session.status, signIn, signOut, retrySession }}>
+    <AuthContext.Provider value={{ user: session.user, token: session.token, status: session.status, signIn, signOut, retrySession }}>
       {children}
     </AuthContext.Provider>
   )

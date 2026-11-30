@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, Navigate, Outlet } from 'react-router-dom'
+import { Link, Navigate, Outlet, useLocation } from 'react-router-dom'
 import { LogOut, ShoppingBag, UserRound } from 'lucide-react'
 import { useAuth } from './auth-context'
 
@@ -18,8 +18,9 @@ function SessionStatus() {
 
 export function PrivateRoute() {
   const { status } = useAuth()
+  const location = useLocation()
 
-  if (status === 'guest') return <Navigate to="/connexion" replace />
+  if (status === 'guest') return <Navigate to="/connexion" state={{ returnTo: location.pathname }} replace />
   return status === 'ready' ? <Outlet /> : <SessionStatus />
 }
 
@@ -32,11 +33,12 @@ const fields = {
 
 export function AccountForm({ register = false }) {
   const { status, signIn } = useAuth()
+  const { state } = useLocation()
   const [errors, setErrors] = useState({})
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
 
-  if (status === 'ready') return <Navigate to="/profil" replace />
+  if (status === 'ready') return <Navigate to={state?.returnTo || '/profil'} replace />
   if (status !== 'guest') return <SessionStatus />
 
   async function submit(event) {
@@ -103,7 +105,7 @@ export function AccountForm({ register = false }) {
           </button>
         </form>
         <p className="account-switch">{register ? 'Déjà inscrit ?' : 'Première visite ?'}{' '}
-          <Link className="text-link" to={register ? '/connexion' : '/inscription'}>{register ? 'Se connecter' : 'Créer un compte'}</Link></p>
+          <Link className="text-link" to={register ? '/connexion' : '/inscription'} state={state}>{register ? 'Se connecter' : 'Créer un compte'}</Link></p>
       </section>
     </div>
   )

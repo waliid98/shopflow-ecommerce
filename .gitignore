@@ -19,6 +19,7 @@ vendor/
 dist/
 dist-ssr/
 coverage/
+/cart-validation/
 /backend/public/build/
 /backend/public/hot
 /backend/public/storage
@@ -55,7 +56,6 @@ CLAUDE.md
 # Unused starter documentation and artwork
 /backend/README.md
 /frontend/README.md
-/frontend/public/favicon.svg
 /frontend/public/icons.svg
 /frontend/src/assets/hero.png
 /frontend/src/assets/react.svg
