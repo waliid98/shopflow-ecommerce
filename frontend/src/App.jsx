@@ -8,6 +8,11 @@ import Checkout from './Checkout'
 import { OrderDetail, Orders } from './Orders'
 import { Catalog, Home, ProductDetail } from './Catalog'
 import ShopLayout from './ShopLayout'
+import AdminDashboard from './admin/AdminDashboard'
+import AdminLayout from './admin/AdminLayout'
+import { AdminCategories, AdminProducts } from './admin/AdminCatalog'
+import { AdminCustomerDetail, AdminCustomers } from './admin/AdminCustomers'
+import { AdminOrderDetail, AdminOrders } from './admin/AdminOrders'
 
 function ScrollToTop() {
   const { pathname } = useLocation()
@@ -33,6 +38,18 @@ export default function App() {
         <CartProvider>
           <ScrollToTop />
           <Routes>
+            <Route element={<PrivateRoute />}>
+              <Route path="admin" element={<AdminLayout />}>
+                <Route index element={<AdminDashboard />} />
+                <Route path="produits" element={<AdminProducts />} />
+                <Route path="categories" element={<AdminCategories />} />
+                <Route path="commandes" element={<AdminOrders />} />
+                <Route path="commandes/:id" element={<AdminOrderDetail />} />
+                <Route path="clients" element={<AdminCustomers />} />
+                <Route path="clients/:id" element={<AdminCustomerDetail />} />
+                <Route path="*" element={<NotFound />} />
+              </Route>
+            </Route>
             <Route element={<ShopLayout />}>
               <Route index element={<Home />} />
               <Route path="catalogue" element={<Catalog />} />

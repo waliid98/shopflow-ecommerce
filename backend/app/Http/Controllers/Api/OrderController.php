@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\User;
+use App\Services\OrderTransitions;
 use Brick\Math\BigDecimal;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -103,24 +104,9 @@ class OrderController extends Controller
         return response()->json(['data' => $order], $created ? 201 : 200);
     }
 
-    public function cancel(Request $request, string $id): JsonResponse
+    public function cancel(Request $request, string $id, OrderTransitions $transitions): JsonResponse
     {
-        $order = DB::transaction(function () use ($request, $id) {
-            $user = User::query()->lockForUpdate()->findOrFail($request->user()->id);
-            $order = $user->orders()->lockForUpdate()->findOrFail($id);
-            abort_unless($order->status === Order::PENDING, 409,
-                'Seules les commandes en attente peuvent être annulées.');
-
-            $items = $order->items()->orderBy('product_id')->get();
-            foreach ($items as $item) {
-                $product = Product::query()->lockForUpdate()->findOrFail($item->product_id);
-                $product->increment('stock', $item->quantity);
-            }
-
-            $order->update(['status' => Order::CANCELLED]);
-
-            return $order->setRelation('items', $items);
-        }, 3);
+        $order = $transitions->apply($request->user()->id, $id, Order::CANCELLED);
 
         return response()->json(['data' => $order]);
     }

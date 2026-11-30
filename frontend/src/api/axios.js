@@ -51,3 +51,8 @@ export const getOrder = async (token, id, signal) =>
   (await api.get(`/orders/${encodeURIComponent(id)}`, { ...authorization(token), signal })).data.data
 export const cancelOrder = async (token, id) =>
   (await api.patch(`/orders/${encodeURIComponent(id)}/cancel`, null, authorization(token))).data.data
+
+export const adminRead = async (token, path, signal) =>
+  (await api.get('/admin' + path, { ...authorization(token), signal })).data.data
+export const adminWrite = async (token, method, path, data) =>
+  (await api.request({ url: '/admin' + path, method, data, ...authorization(token) })).data?.data

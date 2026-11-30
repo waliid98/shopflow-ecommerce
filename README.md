@@ -11,6 +11,7 @@ AgriNova is a Moroccan agricultural storefront built with Laravel and React. It 
 - Persistent cart for signed-in users, with quantity updates, item removal, a navbar quantity counter, and stock validation.
 - Checkout with saved Moroccan addresses and payment on delivery, plus order confirmation, history, tracking, and cancellation of pending orders.
 - Request validation, authentication rate limiting, and loading, error, and empty states in the storefront.
+- Responsive administration at `/admin` with database-backed sales, inventory alerts, catalog management, order fulfillment, and customer histories.
 
 ## Tech stack
 
@@ -114,9 +115,36 @@ Run `php artisan migrate` from `backend/` on an existing installation. The two a
 - Payment is collected on delivery (`cash_on_delivery`). The server calculates line totals and the subtotal from current product rows, adds the fixed shipping fee, and stores the result as decimal amounts in MAD. The checkout preview uses the cart estimate. The confirmation displays the amounts recorded by the server.
 - `POST /api/orders` accepts a numeric `address_id` and a UUID `idempotency_key`. A new order returns `201`. Replaying the same key and address returns the original order with `200`, including after the address is edited or removed. Using the same key with a different address returns `409`. An empty cart or unavailable stock returns `422`. Orders and addresses belonging to another user return `404`.
 - Checkout serializes against the same user's cart mutations and locks product rows in ID order. Order snapshots, stock deduction, and cart clearing commit together. Cancellation restores inventory in the same transaction as the status update. Order lines keep their historic names, quantities, and prices. Referenced products can be deactivated and are protected against physical deletion so inventory can still be restored.
-- Orders start as `pending`. The customer views support `pending`, `confirmed`, `shipped`, `delivered`, and `cancelled`. The customer can only move a pending order to `cancelled`. An ineligible cancellation, including a repeat, returns `409`. Confirmation, shipping, and delivery transitions are reserved for a later administration workflow.
+- Orders start as `pending`. The customer views support `pending`, `confirmed`, `shipped`, `delivered`, and `cancelled`. The customer can only move a pending order to `cancelled`. An ineligible cancellation, including a repeat, returns `409`. Administrators manage fulfillment and have a separate transition policy.
 
 The storefront exposes `/checkout`, `/commande/confirmation/:id`, `/mes-commandes`, and `/mes-commandes/:id` after sign-in.
+
+## Administration
+
+Apply migrations with `php artisan migrate` and use an existing account whose role was set to `admin` by a trusted operator through the application database. Registration always creates a client. The repository contains no administrator login or password. All `/api/admin/*` endpoints require a valid Sanctum session and the Laravel `access-admin` ability. The React navigation uses the same role policy.
+
+| Method and endpoint | Purpose |
+| --- | --- |
+| `GET /api/admin/user` | Read the authenticated admin profile |
+| `GET /api/admin/dashboard` | Metrics, 14 days of delivered sales in UTC, recent orders, inventory alerts, and top sellers |
+| `GET /api/admin/products` | Search by name or slug and filter by category or stock with pagination |
+| `POST /api/admin/products` | Create a product |
+| `PATCH /api/admin/products/{id}` | Edit product details, image, or inventory |
+| `DELETE /api/admin/products/{id}` | Archive a product and remove it from the public catalog |
+| `GET /api/admin/categories` | Search categories with pagination and associated product counts |
+| `POST /api/admin/categories` | Create a category |
+| `PATCH /api/admin/categories/{id}` | Update a category |
+| `DELETE /api/admin/categories/{id}` | Delete a category with no associated products |
+| `GET /api/admin/orders` | Search by reference, customer name, or email and filter by status |
+| `GET /api/admin/orders/{id}` | View the customer, shipping snapshot, lines, and totals |
+| `PATCH /api/admin/orders/{id}/status` | Apply a permitted order transition |
+| `GET /api/admin/customers` | Search and paginate client accounts |
+| `GET /api/admin/customers/{id}` | View client statistics and paginated order history |
+
+- Revenue and top sellers count delivered orders only. The chart groups orders by delivery date, using the update date for older delivered records without a delivery timestamp. Low stock is 1–5 units, and zero is reported separately.
+- Upload JPEG, PNG or WebP (maximum 4 MiB, 5,000 × 5,000 pixels) as multipart form data. The browser sends multipart updates as POST with `_method=PATCH`. Files are stored on Laravel's public disk under random names and served through `GET /api/product-images/{file}`. Proxy that route along with the API in production. Set PHP upload and POST limits to accommodate the upload.
+- Inventory edits submit `stock` and `expected_stock`. A concurrent change returns `409` and forces a refresh before retry. Product deletion archives the row and preserves its historical order lines. Categories with associated products, including archived products, return `409`.
+- Valid admin transitions are `pending → confirmed → shipped → delivered` and `pending|confirmed → cancelled`. Invalid or repeated transitions return `409`. Checkout reserves stock once. Admin and customer cancellations use the same transactional restoration logic.
 
 ## Checks
 
@@ -184,11 +212,13 @@ Apply migrations and keep Laravel on port 8000 and Vite on port 5173. From `back
 
 The two Laravel processes let the suite hold a test product's row lock while sending competing HTTP requests. It verifies stock contention, duplicate checkout and cancellation requests, rollback, address and order isolation, recovery after a lost checkout response, and the browser flow on desktop, tablet, and mobile. It writes 12 screenshots and a JSON report to the ignored `cart-validation/checkout-<run-timestamp>/` directory. The fixture runner removes only its temporary records. Allow the login rate-limit window to expire between the cart and checkout suites if necessary.
 
+### Administration on MySQL and Edge
+
+Use the same three servers as the checkout checks (Vite on 5173 and Laravel on 8000 and 8001, both attached to the same local MySQL database). From `frontend/`, run `npm run test:e2e:admin`. The runner creates a temporary administrator and client with random credentials, checks role isolation, uploads and manages a test product, fulfills and cancels test orders, and exercises an admin/client cancellation race across the two Laravel processes. It deletes only its tagged data and uploaded images. The ignored `cart-validation/admin-<timestamp>/` directory contains the report and 18 viewport screenshots. If running the browser suites sequentially, allow the login rate-limit window to expire between runs.
+
 ## Roadmap
 
 - Online payment.
-- Order management for administrators.
-- Admin catalog management and product image uploads.
 
 ## Third-party notices
 

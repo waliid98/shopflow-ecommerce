@@ -5,10 +5,11 @@ use App\Models\Product;
 use App\Models\User;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 
 $mode = $argv[1] ?? '';
 $tag = $argv[2] ?? '';
-if (PHP_SAPI !== 'cli' || ! in_array($mode, ['setup', 'cleanup', 'lock', 'overflow', 'reset-stock'], true) || ! preg_match('/^[a-f0-9]{32}$/D', $tag)) {
+if (PHP_SAPI !== 'cli' || ! in_array($mode, ['setup', 'admin-setup', 'cleanup', 'lock', 'overflow', 'reset-stock'], true) || ! preg_match('/^[a-f0-9]{32}$/D', $tag)) {
     exit(1);
 }
 
@@ -22,7 +23,8 @@ if ($driver !== 'mysql') {
 
 $emails = ["cart-e2e-a-$tag@example.test", "cart-e2e-b-$tag@example.test"];
 $slug = "cart-e2e-$tag";
-$productSlugs = ["$slug-a", "$slug-b"];
+$productSlugs = ["$slug-a", "$slug-b", "$slug-admin-product"];
+$categorySlugs = [$slug, "$slug-admin-category", "$slug-admin-empty"];
 
 if ($mode === 'lock') {
     DB::transaction(function () use ($productSlugs) {
@@ -42,7 +44,8 @@ if (in_array($mode, ['overflow', 'reset-stock'], true)) {
 }
 
 if ($mode === 'cleanup') {
-    $remaining = DB::transaction(function () use ($emails, $slug, $productSlugs) {
+    $images = Product::whereIn('slug', $productSlugs)->where('image', 'like', '/api/product-images/%')->pluck('image');
+    $remaining = DB::transaction(function () use ($emails, $categorySlugs, $productSlugs) {
         $users = User::whereIn('email', $emails)->get();
         $userIds = $users->modelKeys();
         $orderIds = DB::table('orders')->whereIn('user_id', $userIds)->pluck('id');
@@ -54,11 +57,11 @@ if ($mode === 'cleanup') {
         }
 
         Product::whereIn('slug', $productSlugs)->delete();
-        Category::where('slug', $slug)->delete();
+        Category::whereIn('slug', $categorySlugs)->delete();
 
         return User::whereIn('email', $emails)->count()
             + Product::whereIn('slug', $productSlugs)->count()
-            + Category::where('slug', $slug)->count()
+            + Category::whereIn('slug', $categorySlugs)->count()
             + DB::table('personal_access_tokens')->where('tokenable_type', (new User)->getMorphClass())->whereIn('tokenable_id', $userIds)->count()
             + DB::table('addresses')->whereIn('user_id', $userIds)->count()
             + DB::table('orders')->whereIn('user_id', $userIds)->count()
@@ -67,14 +70,23 @@ if ($mode === 'cleanup') {
             + DB::table('cart_items')->whereIn('cart_id', $cartIds)->count();
     });
 
+    foreach ($images as $image) {
+        $path = 'product-images/'.basename($image);
+        Storage::disk('public')->delete($path);
+        $remaining += (int) Storage::disk('public')->exists($path);
+    }
+
     echo json_encode(['remaining' => $remaining], JSON_THROW_ON_ERROR);
     exit;
 }
 
 $password = bin2hex(random_bytes(16));
-$productIds = DB::transaction(function () use ($emails, $password, $slug, $productSlugs) {
-    foreach ($emails as $email) {
-        User::create(['name' => 'Client E2E', 'email' => $email, 'password' => $password]);
+$productIds = DB::transaction(function () use ($emails, $password, $slug, $productSlugs, $mode) {
+    foreach ($emails as $index => $email) {
+        $user = User::create(['name' => 'Client E2E', 'email' => $email, 'password' => $password]);
+        if ($mode === 'admin-setup' && $index === 0) {
+            $user->forceFill(['role' => User::ROLE_ADMIN])->save();
+        }
     }
 
     $category = Category::create(['name' => 'Culture de démonstration', 'slug' => $slug]);

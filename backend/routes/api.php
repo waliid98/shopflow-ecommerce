@@ -1,7 +1,11 @@
-
 <?php
 
 use App\Http\Controllers\Api\AddressController;
+use App\Http\Controllers\Api\AdminCategoryController;
+use App\Http\Controllers\Api\AdminCustomerController;
+use App\Http\Controllers\Api\AdminDashboardController;
+use App\Http\Controllers\Api\AdminOrderController;
+use App\Http\Controllers\Api\AdminProductController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\CartController;
 use App\Http\Controllers\Api\CategoryController;
@@ -17,6 +21,9 @@ Route::get('/health', function () {
         'message' => 'ShopFlow API is running',
     ]);
 });
+
+Route::get('/product-images/{file}', [AdminProductController::class, 'image'])
+    ->where('file', '[0-9a-f-]{36}\.(?:jpeg|jpg|png|webp)');
 
 // Public Categories
 Route::get('/categories', [CategoryController::class, 'index']);
@@ -56,6 +63,31 @@ Route::middleware('auth:sanctum')->group(function () {
 
     Route::get('/user', fn (Request $request) => $request->user());
     Route::post('/logout', [AuthController::class, 'logout']);
-    Route::get('/admin/user', fn (Request $request) => $request->user())
-        ->middleware('can:access-admin');
+    Route::prefix('admin')->middleware('can:access-admin')->group(function () {
+        Route::get('/user', fn (Request $request) => $request->user());
+        Route::get('/dashboard', AdminDashboardController::class);
+
+        Route::prefix('products')->controller(AdminProductController::class)->group(function () {
+            Route::get('/', 'index');
+            Route::post('/', 'store');
+            Route::patch('/{id}', 'update')->whereNumber('id');
+            Route::delete('/{id}', 'destroy')->whereNumber('id');
+        });
+
+        Route::prefix('categories')->controller(AdminCategoryController::class)->group(function () {
+            Route::get('/', 'index');
+            Route::post('/', 'store');
+            Route::patch('/{id}', 'update')->whereNumber('id');
+            Route::delete('/{id}', 'destroy')->whereNumber('id');
+        });
+
+        Route::prefix('orders')->controller(AdminOrderController::class)->group(function () {
+            Route::get('/', 'index');
+            Route::get('/{id}', 'show')->whereNumber('id');
+            Route::patch('/{id}/status', 'status')->whereNumber('id');
+        });
+
+        Route::get('/customers', [AdminCustomerController::class, 'index']);
+        Route::get('/customers/{id}', [AdminCustomerController::class, 'show'])->whereNumber('id');
+    });
 });

@@ -33,6 +33,7 @@ class Order extends Model
     {
         return [
             'delivery_address' => 'array',
+            'delivered_at' => 'datetime',
             'subtotal' => 'decimal:2',
             'shipping_fee' => 'decimal:2',
             'total' => 'decimal:2',

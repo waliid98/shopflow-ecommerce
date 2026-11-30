@@ -144,6 +144,7 @@ export function Profile() {
         {error && <p className="form-error" role="alert">La déconnexion a échoué. Réessayez.</p>}
         <div className="order-actions">
           <Link className="button button-dark" to="/mes-commandes">Mes commandes</Link>
+          {user.role === 'admin' && <Link className="button button-dark" to="/admin">Administration</Link>}
           <button type="button" className="button button-outline" disabled={busy} onClick={logout}>
             <LogOut size={17} aria-hidden="true" /> {busy ? 'Déconnexion…' : 'Se déconnecter'}
           </button>

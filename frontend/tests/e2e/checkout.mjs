@@ -1,13 +1,11 @@
 import assert from 'node:assert/strict'
-import { execFileSync, spawn } from 'node:child_process'
+import { execFileSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
-import { once } from 'node:events'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
-import { createInterface } from 'node:readline'
-import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright-core'
+import { guardedRace } from './mysql-lock.mjs'
 
 const root = fileURLToPath(new URL('../../../', import.meta.url))
 const base = 'http://127.0.0.1:5173'
@@ -43,39 +41,6 @@ async function request(token, method, url, body, status = 200, server = api) {
 
 function checkout(addressId) {
   return { address_id: addressId, idempotency_key: randomUUID() }
-}
-
-async function guardedRace(action) {
-  const lock = spawn('php', [fixture, 'lock', tag], { cwd, stdio: ['pipe', 'pipe', 'inherit'] })
-  const closed = once(lock, 'close')
-  try {
-    const lines = createInterface({ input: lock.stdout })
-    try {
-      let ready = false
-      for await (const line of lines) {
-        if (line === 'LOCKED') {
-          ready = true
-          break
-        }
-      }
-      assert.ok(ready, 'Verrou de test indisponible')
-    } finally {
-      lines.close()
-    }
-    let completed = false
-    const requests = Promise.all(action()).finally(() => { completed = true })
-    requests.catch(() => {})
-    await delay(500)
-    const completedWhileLocked = completed
-    lock.stdin.end()
-    const responses = await requests
-    assert.equal(await closed.then(([code]) => code), 0)
-    assert.equal(completedWhileLocked, false, 'Les requêtes doivent attendre le verrou MySQL')
-    return responses
-  } finally {
-    if (!lock.stdin.destroyed) lock.stdin.end()
-    await closed
-  }
 }
 
 async function screenshot(page, label, name, selector) {
@@ -120,7 +85,7 @@ try {
   const race = await guardedRace(() => [
     request(a, 'POST', '/orders', payloads[0], null),
     request(b, 'POST', '/orders', payloads[1], null, worker),
-  ])
+  ], { fixture, tag, cwd })
   assert.deepEqual(race.map(({ status }) => status).sort(), [201, 422])
   const won = race.findIndex(({ status }) => status === 201)
   const tokens = [a, b]
@@ -140,7 +105,7 @@ try {
   const cancellations = await guardedRace(() => [
     request(winningToken, 'PATCH', orderPath + '/cancel', undefined, null),
     request(winningToken, 'PATCH', orderPath + '/cancel', undefined, null, worker),
-  ])
+  ], { fixture, tag, cwd })
   assert.deepEqual(cancellations.map(({ status }) => status).sort(), [200, 409])
   assert.equal(await getStock(), stock)
   await request(losingToken, 'DELETE', '/cart', undefined)
@@ -149,7 +114,7 @@ try {
   const duplicates = await guardedRace(() => [
     request(a, 'POST', '/orders', samePayload, null),
     request(a, 'POST', '/orders', samePayload, null, worker),
-  ])
+  ], { fixture, tag, cwd })
   assert.deepEqual(duplicates.map(({ status }) => status).sort(), [200, 201])
   assert.equal(duplicates[0].data.id, duplicates[1].data.id)
   assert.equal(await getStock(), stock - 2)
