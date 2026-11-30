@@ -5,6 +5,7 @@ import { useAuth } from './auth-context'
 import { money, orderDate, orderError, orderStatuses } from './order-format'
 import { RequestStatus } from './ShopLayout'
 import useRequest from './use-request'
+import { CustomerReview } from './ProductReviews'
 
 const steps = ['pending', 'confirmed', 'shipped', 'delivered']
 
@@ -54,6 +55,7 @@ function OrderView({ id, confirmation }) {
   const request = useRequest(useCallback((signal) => getOrder(token, id, signal), [token, id]))
   const [updated, setUpdated] = useState(null)
   const [confirmCancel, setConfirmCancel] = useState(false)
+  const [reviewProduct, setReviewProduct] = useState(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const order = updated ?? request.data
@@ -128,6 +130,16 @@ function OrderView({ id, confirmation }) {
               <p><strong>Paiement à la livraison</strong></p>
             </section>
           </div>
+          {order.status === 'delivered' && <section className="order-panel order-review-list">
+            <h2>Évaluer mes achats</h2>
+            {order.items.map((item) => <div key={item.id}>
+              <button type="button" className="button button-outline" aria-expanded={reviewProduct === item.product_id}
+                onClick={() => setReviewProduct(reviewProduct === item.product_id ? null : item.product_id)}>
+                Donner mon avis sur {item.product_name}
+              </button>
+              {reviewProduct === item.product_id && <CustomerReview productId={item.product_id} />}
+            </div>)}
+          </section>}
         </>
       )}
     </div>

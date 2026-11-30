@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Storage;
 
 $mode = $argv[1] ?? '';
 $tag = $argv[2] ?? '';
-if (PHP_SAPI !== 'cli' || ! in_array($mode, ['setup', 'admin-setup', 'cleanup', 'lock', 'overflow', 'reset-stock'], true) || ! preg_match('/^[a-f0-9]{32}$/D', $tag)) {
+if (PHP_SAPI !== 'cli' || ! in_array($mode, ['setup', 'admin-setup', 'cleanup', 'lock', 'review-lock', 'overflow', 'reset-stock'], true) || ! preg_match('/^[a-f0-9]{32}$/D', $tag)) {
     exit(1);
 }
 
@@ -25,6 +25,16 @@ $emails = ["cart-e2e-a-$tag@example.test", "cart-e2e-b-$tag@example.test"];
 $slug = "cart-e2e-$tag";
 $productSlugs = ["$slug-a", "$slug-b", "$slug-admin-product"];
 $categorySlugs = [$slug, "$slug-admin-category", "$slug-admin-empty"];
+
+if ($mode === 'review-lock') {
+    DB::transaction(function () use ($emails) {
+        User::where('email', $emails[1])->lockForUpdate()->firstOrFail();
+        fwrite(STDOUT, "LOCKED\n");
+        fflush(STDOUT);
+        fgets(STDIN);
+    });
+    exit;
+}
 
 if ($mode === 'lock') {
     DB::transaction(function () use ($productSlugs) {
@@ -63,6 +73,7 @@ if ($mode === 'cleanup') {
             + Product::whereIn('slug', $productSlugs)->count()
             + Category::whereIn('slug', $categorySlugs)->count()
             + DB::table('personal_access_tokens')->where('tokenable_type', (new User)->getMorphClass())->whereIn('tokenable_id', $userIds)->count()
+            + DB::table('reviews')->whereIn('user_id', $userIds)->count()
             + DB::table('addresses')->whereIn('user_id', $userIds)->count()
             + DB::table('orders')->whereIn('user_id', $userIds)->count()
             + DB::table('order_items')->whereIn('order_id', $orderIds)->count()

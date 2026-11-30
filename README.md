@@ -12,6 +12,7 @@ AgriNova is a Moroccan agricultural storefront built with Laravel and React. It 
 - Checkout with saved Moroccan addresses and payment on delivery, plus order confirmation, history, tracking, and cancellation of pending orders.
 - Request validation, authentication rate limiting, and loading, error, and empty states in the storefront.
 - Responsive administration at `/admin` with database-backed sales, inventory alerts, catalog management, order fulfillment, and customer histories.
+- Verified product reviews with customer editing, moderation, public rating breakdowns, and rating filters in the catalog.
 
 ## Tech stack
 
@@ -146,6 +147,26 @@ Apply migrations with `php artisan migrate` and use an existing account whose ro
 - Inventory edits submit `stock` and `expected_stock`. A concurrent change returns `409` and forces a refresh before retry. Product deletion archives the row and preserves its historical order lines. Categories with associated products, including archived products, return `409`.
 - Valid admin transitions are `pending → confirmed → shipped → delivered` and `pending|confirmed → cancelled`. Invalid or repeated transitions return `409`. Checkout reserves stock once. Admin and customer cancellations use the same transactional restoration logic.
 
+## Product reviews
+
+Apply the additive `create_reviews_table` migration with `php artisan migrate`. Each client can leave one review for a product included in one of their delivered orders. The rating must be a JSON integer from 1 to 5, with a non-empty comment up to 2,000 characters. The database enforces one row per client and product. New and edited reviews start in `pending`; administrators can approve or reject the current version. Moderation and admin deletion require the current integer `revision`. An obsolete revision or duplicate submission returns `409`.
+
+Only approved reviews contribute to the average, counts, distribution and minimum-rating filter. The public response shows the first part of the author's name and a verified purchase badge. Full customer details are available in the admin view only. Reviews of archived products can still be managed from the delivered order. Customer operations require Sanctum and affect only the current client's reviews. The admin routes share the existing Sanctum and role gate.
+
+| Method and endpoint | Purpose |
+| --- | --- |
+| `GET /api/products?min_rating=4` | Filter the catalog by minimum approved rating |
+| `GET /api/products/{product}/reviews` | Public rating summary and paginated reviews, with `sort=recent\|highest\|lowest` |
+| `GET /api/products/{product}/review` | Read the signed-in client's eligibility and review |
+| `POST /api/products/{product}/reviews` | Submit an eligible review for moderation |
+| `PATCH /api/reviews/{id}` | Update the client's review and return it to moderation |
+| `DELETE /api/reviews/{id}` | Remove the client's review |
+| `GET /api/admin/reviews` | Paginated moderation queue with `search`, `status`, `rating` and overall statistics |
+| `PATCH /api/admin/reviews/{id}/status` | Approve or reject a pending review using its revision |
+| `DELETE /api/admin/reviews/{id}` | Remove a review using its revision |
+
+The storefront offers reviews on product pages and delivered orders. The administration view is at `/admin/avis` and is linked from the dashboard's pending-review counter.
+
 ## Checks
 
 Run the backend suite from `backend/`. The PHPUnit configuration uses an isolated SQLite database in memory.
@@ -215,6 +236,10 @@ The two Laravel processes let the suite hold a test product's row lock while sen
 ### Administration on MySQL and Edge
 
 Use the same three servers as the checkout checks (Vite on 5173 and Laravel on 8000 and 8001, both attached to the same local MySQL database). From `frontend/`, run `npm run test:e2e:admin`. The runner creates a temporary administrator and client with random credentials, checks role isolation, uploads and manages a test product, fulfills and cancels test orders, and exercises an admin/client cancellation race across the two Laravel processes. It deletes only its tagged data and uploaded images. The ignored `cart-validation/admin-<timestamp>/` directory contains the report and 18 viewport screenshots. If running the browser suites sequentially, allow the login rate-limit window to expire between runs.
+
+### Reviews on MySQL and Edge
+
+With migrations applied and Vite plus both Laravel processes running as for the checkout checks, run `npm run test:e2e:reviews` from `frontend/`. It checks eligibility, numeric validation, concurrent submissions across both processes, moderation, changes to public statistics, the catalog filter, and customer/admin deletion. It saves nine screenshots and a JSON report under the ignored `cart-validation/reviews-<timestamp>/` directory. Only isolated test purchases, users and reviews are created and cleaned up. Allow the login rate-limit window to expire between browser suites when needed.
 
 ## Roadmap
 

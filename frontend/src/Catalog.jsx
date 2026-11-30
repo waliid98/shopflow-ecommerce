@@ -5,6 +5,7 @@ import {
 } from 'lucide-react'
 import { getCategories, getProduct, getProducts } from './api/axios'
 import AddToCart from './AddToCart'
+import ProductReviews, { ReviewScore } from './ProductReviews'
 import { agriculture } from './agriculture'
 import useRequest from './use-request'
 import { RequestStatus, SearchForm } from './ShopLayout'
@@ -38,6 +39,7 @@ function ProductCard({ product }) {
         <div className="product-info">
           {product.category && <span className="product-category">{product.category.name}</span>}
           <h3>{product.name}</h3>
+          <ReviewScore average={product.review_average} count={product.review_count} compact />
           <div className="product-price"><strong>{price.format(product.price)}</strong><ChevronRight size={18} aria-hidden="true" /></div>
         </div>
       </Link>
@@ -107,11 +109,12 @@ export function Catalog() {
   const [params, setParams] = useSearchParams()
   const search = params.get('search') || ''
   const category = params.get('category_id') || ''
+  const minimumRating = params.get('min_rating') || ''
   const page = Math.max(1, Number.parseInt(params.get('page'), 10) || 1)
   const categories = useRequest(getCategories)
   const products = useRequest(useCallback(
-    (signal) => getProducts({ search: search || undefined, category_id: category || undefined, page }, signal),
-    [search, category, page],
+    (signal) => getProducts({ search: search || undefined, category_id: category || undefined, min_rating: minimumRating || undefined, page }, signal),
+    [search, category, minimumRating, page],
   ))
 
   function updateFilter(key, value) {
@@ -141,6 +144,13 @@ export function Catalog() {
             <option value="">Toutes les catégories</option>
             {category && !categories.data?.some((entry) => String(entry.id) === category) && <option value={category}>Catégorie sélectionnée</option>}
             {categories.data?.map((entry) => <option key={entry.id} value={entry.id}>{entry.name}</option>)}
+          </select>
+        </label>
+        <label className="category-select">
+          <span>Évaluation minimale</span>
+          <select aria-label="Évaluation minimale" value={minimumRating} onChange={(event) => updateFilter('min_rating', event.target.value)}>
+            <option value="">Toutes les notes</option>
+            {[1, 2, 3, 4, 5].map((rating) => <option key={rating} value={rating}>{rating} / 5 et plus</option>)}
           </select>
         </label>
         <Link className="text-link" to="/catalogue">Réinitialiser</Link>
@@ -190,6 +200,7 @@ export function ProductDetail() {
           </div>
         </article>
       )}
+      {product && <ProductReviews key={product.id} productId={product.id} />}
     </div>
   )
 }

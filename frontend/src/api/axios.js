@@ -56,3 +56,17 @@ export const adminRead = async (token, path, signal) =>
   (await api.get('/admin' + path, { ...authorization(token), signal })).data.data
 export const adminWrite = async (token, method, path, data) =>
   (await api.request({ url: '/admin' + path, method, data, ...authorization(token) })).data?.data
+
+export const getReviews = async (productId, sort, page, signal) =>
+  (await api.get(`/products/${encodeURIComponent(productId)}/reviews`, { params: { sort, page }, signal })).data.data
+export const getOwnReview = async (token, productId, signal) =>
+  (await api.get(`/products/${encodeURIComponent(productId)}/review`, { ...authorization(token), signal })).data.data
+export const saveReview = async (token, productId, reviewId, data) => {
+  const config = authorization(token)
+  const response = reviewId
+    ? await api.patch(`/reviews/${encodeURIComponent(reviewId)}`, data, config)
+    : await api.post(`/products/${encodeURIComponent(productId)}/reviews`, data, config)
+  return response.data.data
+}
+export const deleteReview = (token, reviewId) =>
+  api.delete(`/reviews/${encodeURIComponent(reviewId)}`, authorization(token)).then(() => null)

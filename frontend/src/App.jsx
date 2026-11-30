@@ -10,6 +10,7 @@ import { Catalog, Home, ProductDetail } from './Catalog'
 import ShopLayout from './ShopLayout'
 import AdminDashboard from './admin/AdminDashboard'
 import AdminLayout from './admin/AdminLayout'
+import AdminReviews from './admin/AdminReviews'
 import { AdminCategories, AdminProducts } from './admin/AdminCatalog'
 import { AdminCustomerDetail, AdminCustomers } from './admin/AdminCustomers'
 import { AdminOrderDetail, AdminOrders } from './admin/AdminOrders'
@@ -46,6 +47,7 @@ export default function App() {
                 <Route path="commandes" element={<AdminOrders />} />
                 <Route path="commandes/:id" element={<AdminOrderDetail />} />
                 <Route path="clients" element={<AdminCustomers />} />
+                <Route path="avis" element={<AdminReviews />} />
                 <Route path="clients/:id" element={<AdminCustomerDetail />} />
                 <Route path="*" element={<NotFound />} />
               </Route>

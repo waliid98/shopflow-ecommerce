@@ -6,11 +6,13 @@ use App\Http\Controllers\Api\AdminCustomerController;
 use App\Http\Controllers\Api\AdminDashboardController;
 use App\Http\Controllers\Api\AdminOrderController;
 use App\Http\Controllers\Api\AdminProductController;
+use App\Http\Controllers\Api\AdminReviewController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\CartController;
 use App\Http\Controllers\Api\CategoryController;
 use App\Http\Controllers\Api\OrderController;
 use App\Http\Controllers\Api\ProductController;
+use App\Http\Controllers\Api\ReviewController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
@@ -32,6 +34,7 @@ Route::get('/categories/{category}', [CategoryController::class, 'show']);
 // Public Products
 Route::get('/products', [ProductController::class, 'index']);
 Route::get('/products/{product}', [ProductController::class, 'show']);
+Route::get('/products/{product}/reviews', [ReviewController::class, 'index'])->whereNumber('product');
 
 Route::middleware('throttle:5,1')->group(function () {
     Route::post('/register', [AuthController::class, 'register']);
@@ -61,6 +64,11 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::patch('/{id}/cancel', 'cancel')->whereNumber('id');
     });
 
+    Route::get('/products/{product}/review', [ReviewController::class, 'own'])->whereNumber('product');
+    Route::post('/products/{product}/reviews', [ReviewController::class, 'store'])->whereNumber('product');
+    Route::patch('/reviews/{id}', [ReviewController::class, 'update'])->whereNumber('id');
+    Route::delete('/reviews/{id}', [ReviewController::class, 'destroy'])->whereNumber('id');
+
     Route::get('/user', fn (Request $request) => $request->user());
     Route::post('/logout', [AuthController::class, 'logout']);
     Route::prefix('admin')->middleware('can:access-admin')->group(function () {
@@ -86,6 +94,10 @@ Route::middleware('auth:sanctum')->group(function () {
             Route::get('/{id}', 'show')->whereNumber('id');
             Route::patch('/{id}/status', 'status')->whereNumber('id');
         });
+
+        Route::get('/reviews', [AdminReviewController::class, 'index']);
+        Route::patch('/reviews/{id}/status', [AdminReviewController::class, 'status'])->whereNumber('id');
+        Route::delete('/reviews/{id}', [AdminReviewController::class, 'destroy'])->whereNumber('id');
 
         Route::get('/customers', [AdminCustomerController::class, 'index']);
         Route::get('/customers/{id}', [AdminCustomerController::class, 'show'])->whereNumber('id');

@@ -4,8 +4,8 @@ import { once } from 'node:events'
 import { createInterface } from 'node:readline'
 import { setTimeout as delay } from 'node:timers/promises'
 
-export async function guardedRace(action, { fixture, tag, cwd }) {
-  const lock = spawn('php', [fixture, 'lock', tag], { cwd, stdio: ['pipe', 'pipe', 'inherit'] })
+export async function guardedRace(action, { fixture, tag, cwd, mode = 'lock' }) {
+  const lock = spawn('php', [fixture, mode, tag], { cwd, stdio: ['pipe', 'pipe', 'inherit'] })
   const closed = once(lock, 'close')
   try {
     const lines = createInterface({ input: lock.stdout })

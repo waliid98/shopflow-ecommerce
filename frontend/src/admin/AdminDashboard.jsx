@@ -12,6 +12,7 @@ const metrics = [
   ['pending', 'En attente', Clock3],
   ['out_of_stock', 'Ruptures', PackageMinus],
   ['low_stock', 'Stock faible', Boxes],
+
 ]
 const dateLabel = new Intl.DateTimeFormat('fr-MA', { day: 'numeric', month: 'short', timeZone: 'UTC' })
 
@@ -38,6 +39,9 @@ export default function AdminDashboard() {
   return <>
     <AdminHeading title="Vue d’ensemble">Ventes, commandes et disponibilité du catalogue.</AdminHeading>
     <AdminLoad request={request}>{(data) => <>
+      <div className="review-dashboard-link"><Link className="button button-outline" to="/admin/avis?status=pending">
+        Avis à modérer <strong>{data.metrics.pending_reviews}</strong>
+      </Link></div>
       <div className="admin-metrics">
         {metrics.map(([key, label, Icon]) => <section className="admin-metric" data-primary={key === 'revenue'} key={key}>
           <span className="admin-metric-icon"><Icon size={19} aria-hidden="true" /></span>

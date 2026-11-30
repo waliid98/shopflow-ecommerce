@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Order;
 use App\Models\Product;
+use App\Models\Review;
 use App\Models\User;
 use Brick\Math\BigDecimal;
 use Brick\Math\RoundingMode;
@@ -43,6 +44,7 @@ class AdminDashboardController extends Controller
                 'customers' => User::where('role', User::ROLE_CLIENT)->count(),
                 'products' => (clone $products)->count(),
                 'pending' => Order::where('status', Order::PENDING)->count(),
+                'pending_reviews' => Review::where('status', Review::PENDING)->count(),
                 'out_of_stock' => (clone $products)->where('stock', 0)->count(),
                 'low_stock' => (clone $products)->whereBetween('stock', [1, AdminProductController::LOW_STOCK])->count(),
             ],

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
-import { ArrowLeft, Boxes, ClipboardList, LayoutDashboard, LogOut, Menu, PanelLeftClose, PanelLeftOpen, ShoppingBag, Users } from 'lucide-react'
+import { ArrowLeft, Boxes, ClipboardList, LayoutDashboard, LogOut, Menu, MessageSquareText, PanelLeftClose, PanelLeftOpen, ShoppingBag, Users } from 'lucide-react'
 import { useAuth } from '../auth-context'
 import './admin.css'
 
@@ -10,6 +10,7 @@ const destinations = [
   { path: '/admin/categories', label: 'Catégories', icon: Boxes },
   { path: '/admin/commandes', label: 'Commandes', icon: ClipboardList },
   { path: '/admin/clients', label: 'Clients', icon: Users },
+  { path: '/admin/avis', label: 'Avis clients', icon: MessageSquareText },
 ]
 
 export default function AdminLayout() {
