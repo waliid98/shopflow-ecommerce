@@ -1,11 +1,11 @@
 import { useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
-import { Search, ShoppingBag, ShoppingCart, UserRound } from 'lucide-react'
+import { Search, ShoppingCart, UserRound } from 'lucide-react'
 import { useAuth } from './auth-context'
 import { useCart } from './cart-context'
 
 function Brand() {
-  return <Link className="brand" to="/"><span className="brand-icon"><ShoppingBag size={19} aria-hidden="true" /></span>ShopFlow</Link>
+  return <Link className="brand" to="/"><img className="brand-mark" src="/favicon.svg" width="38" height="38" alt="" />AgriNova</Link>
 }
 
 export function SearchForm({ initialValue = '', onSearch, label = 'Rechercher un produit' }) {
@@ -72,8 +72,12 @@ export default function ShopLayout() {
       <main id="contenu" tabIndex={-1}><Outlet /></main>
       <footer className="site-footer">
         <div className="container footer-inner">
-          <Brand />
-          <nav aria-label="Pied de page"><Link to="/catalogue">Catalogue</Link><Link to={accountPath}>Mon compte</Link></nav>
+          <div><Brand /><p>L’agriculture de demain, aujourd’hui.</p></div>
+          <nav aria-label="Pied de page">
+            <Link to="/catalogue">Catalogue</Link>
+            <Link to={accountPath}>Mon compte</Link>
+            <Link to="/panier">Panier</Link>
+          </nav>
         </div>
       </footer>
     </>

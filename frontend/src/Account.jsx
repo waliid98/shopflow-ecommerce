@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, Navigate, Outlet, useLocation } from 'react-router-dom'
-import { LogOut, ShoppingBag, UserRound } from 'lucide-react'
+import { LogOut, UserRound } from 'lucide-react'
 import { useAuth } from './auth-context'
 
 function SessionStatus() {
@@ -91,8 +91,12 @@ export function AccountForm({ register = false }) {
 
   return (
     <div className="account-page container">
+      <div className="account-art">
+        <img src="/agriculture/champs.webp" alt="" />
+        <p>L’agriculture de demain, aujourd’hui.</p>
+      </div>
       <section className="account-card" aria-labelledby="account-title">
-        <span className="brand-icon"><ShoppingBag size={20} aria-hidden="true" /></span>
+        <img className="brand-mark" src="/favicon.svg" width="38" height="38" alt="" />
         <h1 id="account-title">{register ? 'Créer un compte' : 'Se connecter'}</h1>
         <form className="account-form" onSubmit={submit} aria-busy={busy}>
           {register && renderField('name', 'text', 'name', { maxLength: 255 })}

@@ -49,17 +49,17 @@ $productIds = DB::transaction(function () use ($emails, $password, $slug, $produ
         User::create(['name' => 'Client E2E', 'email' => $email, 'password' => $password]);
     }
 
-    $category = Category::create(['name' => 'Maison', 'slug' => $slug]);
+    $category = Category::create(['name' => 'Culture de démonstration', 'slug' => $slug]);
     $primary = $category->products()->create([
-        'name' => 'Accessoires maison',
+        'name' => 'Semences de laitue',
         'slug' => $productSlugs[0],
-        'description' => 'Sélection d’accessoires pour la maison.',
+        'description' => 'Semences de laitue pour les cultures de printemps.',
         'price' => '299.00',
         'stock' => 12,
-        'image' => '/src/assets/shopflow-hero.png',
+        'image' => '/agriculture/semences.webp',
     ]);
     $secondary = $category->products()->create([
-        'name' => 'Lampe E2E',
+        'name' => 'Arrosoir de démonstration',
         'slug' => $productSlugs[1],
         'price' => '179.00',
         'stock' => 5,

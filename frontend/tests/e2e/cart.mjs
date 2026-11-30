@@ -110,6 +110,10 @@ async function layout(page, mode) {
   }))
   assert.ok(metrics.scrollWidth <= metrics.viewport, mode + ' horizontal overflow: ' + JSON.stringify(metrics))
   const controls = {
+    accueil: ['.hero .button', '.category-card'],
+    connexion: ['.account-form input', '.account-form button', '.account-switch a'],
+    inscription: ['.account-form input', '.account-form button', '.account-switch a'],
+    profil: ['.profile-card button'],
     catalogue: ['.nav-actions .cart-button', '.nav-search button', '.catalog-controls select', '.product-link'],
     produit: ['.nav-actions .cart-button', '.add-to-cart button'],
     panier: ['.nav-actions .cart-button', '.cart-quantity input', '.cart-quantity button', '.cart-line > button', '.cart-summary button'],
@@ -146,6 +150,25 @@ try {
   const [email1, email2] = data.emails
   const password = data.password
   ok('ENV', 'MySQL, proxy Vite, ' + channel + ' ' + browser.version())
+
+  current = 'UI'
+  await page.goto(base)
+  await at(page, 'L’agriculture de demain, aujourd’hui.')
+  await page.keyboard.press('Tab')
+  assert.equal(await page.locator('.skip-link').evaluate((link) => link === link.ownerDocument.activeElement), true)
+  await page.keyboard.press('Enter')
+  assert.equal(await page.locator('main').evaluate((main) => main === main.ownerDocument.activeElement), true)
+  const tile = page.getByRole('link', { name: /Semences et plants/ })
+  await tile.waitFor()
+  assert.equal(await page.locator('.category-card').count(), 6)
+  await tile.click()
+  await at(page, 'Catalogue')
+  await at(page, 'Semences de tomate')
+  assert.equal(await page.getByLabel('Catégorie').locator('option:checked').innerText(), 'Semences et plants')
+  await page.getByRole('search', { name: 'Rechercher un produit' }).getByRole('searchbox').fill('agrinova-sans-resultat')
+  await page.getByRole('search', { name: 'Rechercher un produit' }).getByRole('button').click()
+  await at(page, 'Aucun résultat sur cette page')
+  ok(current, 'Accueil AgriNova, six univers, filtre catalogue et état vide vérifiés')
 
   current = 'F01'
   await login(page, email1, password)
@@ -290,10 +313,17 @@ try {
   ok(current, 'Client B voit uniquement son article ; le panier A conserve 2 unités')
   await otherContext.close()
 
+  const guestContext = await browser.newContext()
+  const guest = await guestContext.newPage()
+  track(guest)
+
   for (const [label, viewport] of viewports) {
     current = 'R-' + label
     await page.setViewportSize(viewport)
+    await guest.setViewportSize(viewport)
     for (const [mode, route, heading] of [
+      ['accueil', '/', 'L’agriculture de demain, aujourd’hui.'],
+      ['profil', '/profil', 'Mon profil'],
       ['catalogue', '/catalogue', 'Catalogue'],
       ['produit', '/produits/' + product.id, product.name],
       ['panier', '/panier', 'Mon panier'],
@@ -302,15 +332,26 @@ try {
       await at(page, heading)
       await cartLink(page, 2).waitFor()
       if (mode === 'panier') await row(page, product).waitFor()
+      if (mode === 'accueil') await page.locator('.product-card').first().waitFor()
       await layout(page, mode)
-      const image = mode === 'catalogue'
-        ? page.locator('.product-link[href="/produits/' + product.id + '"] img')
-        : page.locator('.product-image img')
-      assert.ok(await image.evaluate(async (img) => { await img.decode(); return img.naturalWidth > 0 }))
-      await page.screenshot({ path: path.join(output, label + '-' + mode + '.png'), animations: 'disabled' })
+      const images = page.locator(mode === 'accueil' ? '.hero-image, .category-card img' : '.product-image img')
+      await images.evaluateAll(async (elements) => {
+        await Promise.all(elements.map((img) => {
+          img.loading = 'eager'
+          return img.decode()
+        }))
+      })
+      await page.screenshot({ path: path.join(output, label + '-' + mode + '.png'), animations: 'disabled', fullPage: true })
     }
-    ok(current, viewport.width + ' × ' + viewport.height + ' : catalogue, fiche et panier ; aucun débordement ni contrôle masqué')
+    for (const [mode, heading] of [['connexion', 'Se connecter'], ['inscription', 'Créer un compte']]) {
+      await guest.goto(base + '/' + mode)
+      await at(guest, heading)
+      await layout(guest, mode)
+      await guest.screenshot({ path: path.join(output, label + '-' + mode + '.png'), animations: 'disabled', fullPage: true })
+    }
+    ok(current, viewport.width + ' × ' + viewport.height + ' : sept vues sans débordement ni contrôle masqué')
   }
+  await guestContext.close()
 
   await page.setViewportSize(viewports[0][1])
   current = 'F15'
@@ -356,7 +397,7 @@ try {
     results.push({ id: 'CLEAN', status: 'échoué', observed: String(error) })
     console.error(error)
   }
-  for (const id of ['ENV', ...ids, ...viewports.map(([label]) => 'R-' + label), 'T-HTTP', 'T-JS']) {
+  for (const id of ['ENV', 'UI', ...ids, ...viewports.map(([label]) => 'R-' + label), 'T-HTTP', 'T-JS']) {
     if (!results.some((entry) => entry.id === id)) results.push({ id, status: 'non exécuté' })
   }
   writeFileSync(path.join(output, 'rapport-e2e.json'), JSON.stringify({ results, network, consoleProblems, assetFailures }, null, 2))

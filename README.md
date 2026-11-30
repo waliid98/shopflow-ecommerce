@@ -1,10 +1,10 @@
-# ShopFlow E-commerce
+# AgriNova
 
-ShopFlow is a full-stack storefront built with Laravel and React. It includes a responsive product catalog backed by MySQL and an account area secured with Laravel Sanctum.
+AgriNova is a Moroccan agricultural storefront built with Laravel and React. It includes a responsive product catalog backed by MySQL and an account area secured with Laravel Sanctum.
 
 ## Features
 
-- Storefront with category browsing, featured catalog items, and product detail pages.
+- AgriNova storefront with a photographic hero, six agricultural Bento tiles, featured products, and a responsive navigation and account area.
 - Public catalog with search, category filters, and server-side pagination.
 - Registration, login, profile access, and logout with Sanctum bearer tokens. Logout revokes the token used for the request.
 - Client and Admin roles. Public registration creates a Client account, and the Admin API route enforces a server-side authorization check.
@@ -37,7 +37,7 @@ php artisan key:generate
 On PowerShell, use `Copy-Item .env.example .env` for the copy step. Create a local MySQL database named `shopflow_db` and set these values in `backend/.env` using your own database credentials.
 
 ```dotenv
-APP_NAME=ShopFlow
+APP_NAME=AgriNova
 APP_URL=http://127.0.0.1:8000
 DB_CONNECTION=mysql
 DB_HOST=127.0.0.1
@@ -47,16 +47,17 @@ DB_USERNAME=your_mysql_user
 DB_PASSWORD=your_mysql_password
 ```
 
-Run the migrations and optionally populate a fresh local database with the demo catalog.
+Run the migrations, then load the AgriNova demo catalog into a local database.
 
 ```sh
 php artisan migrate
-php artisan db:seed --class=CategorySeeder
-php artisan db:seed --class=ProductSeeder
+php artisan db:seed --class=AgricultureDemoSeeder
 php artisan serve --host=127.0.0.1 --port=8000
 ```
 
-For an existing installation, run `php artisan migrate` to add the cart tables. The cart migrations preserve existing users and catalog data. Signed-in users can add items from a product page and manage them at `/panier`.
+The AgriNova seeder adds six agricultural categories and one product per category with prices in MAD and local WebP images. Re-running it preserves existing categories, products, and their stock. The earlier demo seeders remain available independently.
+
+For an existing installation, run `php artisan migrate` to apply any pending migrations. The cart migrations preserve existing users and catalog data. Signed-in users can add items from a product page and manage them at `/panier`.
 
 From the project root in a second terminal, start React.
 
@@ -122,6 +123,7 @@ From the repository root, start Laravel in a first terminal.
 ```sh
 cd backend
 php artisan migrate
+php artisan db:seed --class=AgricultureDemoSeeder
 php artisan serve --host=127.0.0.1 --port=8000
 ```
 
@@ -140,9 +142,9 @@ cd frontend
 npm run test:e2e
 ```
 
-The script exercises the real Laravel API and MySQL. It creates two temporary clients, a category, and two products with known stock and prices. It removes those fixtures and the test accounts' tokens and cart data when the run ends, including after a test failure. The demo catalog is optional. If repeated runs trigger the local login rate limit, wait one minute before retrying.
+The script exercises the real Laravel API and MySQL. It creates two temporary clients, a category, and two products with known stock and prices. It removes those fixtures and the test accounts' tokens and cart data when the run ends, including after a test failure. The agricultural demo catalog is required for the home page and category filter checks. If repeated runs trigger the local login rate limit, wait one minute before retrying.
 
-Each run writes nine screenshots and a JSON report under `cart-validation/<run-timestamp>/` at the repository root. Git ignores this directory, so previous runs remain available locally. The report records the scenario outcomes, HTTP responses, browser console output, and asset failures.
+Each run writes 21 full-page screenshots (home, catalog, product, cart, sign-in, registration, and profile at three viewport sizes) and a JSON report under `cart-validation/<run-timestamp>/` at the repository root. Git ignores this directory, so previous runs remain available locally. The report records the scenario outcomes, HTTP responses, browser console output, and asset failures.
 
 ### Cart and stock validation results
 
@@ -151,7 +153,7 @@ Each run writes nine screenshots and a JSON report under `cart-validation/<run-t
 | MySQL migrations | 9 applied locally, including both cart migrations |
 | Laravel | 17 tests passed, 177 assertions |
 | React | ESLint and Vite production build passed |
-| Playwright in Microsoft Edge | 23 checks passed, including all 16 cart scenarios, three viewport checks, browser diagnostics, and fixture cleanup |
+| Playwright in Microsoft Edge | 24 checks passed, including all 16 cart scenarios, the AgriNova home and catalog check, three viewport checks, browser diagnostics, and fixture cleanup |
 | Viewports | Desktop 1440 × 900, tablet 768 × 1024, mobile 375 × 812 |
 | Network and console | Stock overflow produced the expected HTTP 422. No unexpected API or asset failures and no JavaScript exceptions |
 
@@ -163,4 +165,4 @@ Each run writes nine screenshots and a JSON report under `cart-validation/<run-t
 
 ## Third-party notices
 
-Laravel starter code retains its MIT notice in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Dependency licenses are recorded in the package manifests and lockfiles. The storefront uses [Lucide](https://lucide.dev/) icons through its npm dependency.
+Laravel starter code retains its MIT notice in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Dependency licenses are recorded in the package manifests and lockfiles. The storefront uses [Lucide](https://lucide.dev/) icons through its npm dependency. The AgriNova logo and generated agricultural photos are served locally from `frontend/public/`.

@@ -1,28 +1,21 @@
 import { useCallback, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import {
-  BookOpen, ChevronLeft, ChevronRight, Dumbbell, Headphones, House, Package, Search, Shirt,
+  ArrowDownRight, ArrowUpRight, ChevronLeft, ChevronRight, Package, Search,
 } from 'lucide-react'
 import { getCategories, getProduct, getProducts } from './api/axios'
 import AddToCart from './AddToCart'
-import heroImage from './assets/shopflow-hero.png'
+import { agriculture } from './agriculture'
 import useRequest from './use-request'
 import { RequestStatus, SearchForm } from './ShopLayout'
 
-const categoryIcons = {
-  books: BookOpen,
-  electronics: Headphones,
-  fashion: Shirt,
-  'home-living': House,
-  sports: Dumbbell,
-}
 
 const price = new Intl.NumberFormat('fr-MA', { style: 'currency', currency: 'MAD' })
 const loadLatest = (signal) => getProducts({}, signal)
 
 export function ProductImage({ product, detail = false }) {
   const [failed, setFailed] = useState(false)
-  const Icon = categoryIcons[product.category?.slug] || Package
+  const Icon = agriculture[product.category?.slug]?.icon || Package
 
   return (
     <div className="product-image" data-category={product.category?.slug}>
@@ -59,30 +52,41 @@ function ProductGrid({ products }) {
 export function Home() {
   const categories = useRequest(getCategories)
   const products = useRequest(loadLatest)
+  const featured = products.data?.data.filter((product) =>
+    product.category && Object.hasOwn(agriculture, product.category.slug),
+  ).slice(0, 4)
 
   return (
     <div className="container home">
       <section className="hero" aria-labelledby="hero-title">
+        <img className="hero-image" src="/agriculture/champs.webp" alt="" fetchPriority="high" />
         <div className="hero-copy">
-          <h1 id="hero-title">Les essentiels<br />du quotidien<span>.</span></h1>
-          <p>Explorez le catalogue ShopFlow, de la tech à la maison en passant par la mode.</p>
-          <Link className="button button-accent" to="/catalogue">Explorer le catalogue</Link>
+          <p className="eyebrow">Boutique agricole · Maroc</p>
+          <h1 id="hero-title">L’agriculture de demain, <em>aujourd’hui.</em></h1>
+          <p>Du premier semis à l’équipement de votre exploitation, trouvez ce qu’il vous faut pour cultiver.</p>
+          <Link className="button button-accent" to="/catalogue">Explorer le catalogue <ArrowUpRight size={18} aria-hidden="true" /></Link>
         </div>
-        <div className="hero-art"><img src={heroImage} alt="" fetchPriority="high" width="1254" height="1254" /></div>
       </section>
       <section className="section" aria-labelledby="categories-title">
-        <div className="section-heading"><h2 id="categories-title">Parcourir les catégories</h2></div>
+        <div className="section-heading">
+          <h2 id="categories-title">Tout pour vos cultures</h2>
+          <Link className="text-link" to="/catalogue">Toutes les catégories <ArrowDownRight size={18} aria-hidden="true" /></Link>
+        </div>
         <RequestStatus request={categories} />
         {categories.status === 'ready' && (
-          categories.data.length ? <div className="category-grid">{categories.data.map((category) => {
-            const Icon = categoryIcons[category.slug] || Package
+          categories.data.some((entry) => Object.hasOwn(agriculture, entry.slug)) ? <div className="category-grid">{Object.entries(agriculture).flatMap(([slug, info]) => {
+            const category = categories.data.find((entry) => entry.slug === slug)
+            if (!category) return []
+            const Icon = info.icon
             return (
-              <Link className="category-card" key={category.id} to={`/catalogue?category_id=${category.id}`}>
-                <span className="category-icon" data-category={category.slug}><Icon size={22} aria-hidden="true" /></span>
-                <span><strong>{category.name}</strong><small>{category.products_count} produit{category.products_count !== 1 ? 's' : ''}</small></span>
+              <Link className="category-card" data-category={slug} key={category.id} to={`/catalogue?category_id=${category.id}`}>
+                <img src={`/agriculture/${info.image}.webp`} alt="" loading="lazy" />
+                <span className="category-icon"><Icon size={20} aria-hidden="true" /></span>
+                <span className="category-copy"><strong>{category.name}</strong><small>{info.description}</small></span>
+                <ArrowUpRight className="category-arrow" size={20} aria-hidden="true" />
               </Link>
             )
-          })}</div> : <p>Aucune catégorie disponible.</p>
+          })}</div> : <p className="notice">Les univers agricoles sont à retrouver dans le catalogue dès leur mise en ligne.</p>
         )}
       </section>
       <section className="section" aria-labelledby="featured-title">
@@ -91,9 +95,9 @@ export function Home() {
           <Link className="text-link" to="/catalogue">Tout le catalogue</Link>
         </div>
         <RequestStatus request={products} />
-        {products.status === 'ready' && (products.data.data.length
-          ? <ProductGrid products={products.data.data.slice(0, 4)} />
-          : <p>Aucun produit disponible.</p>)}
+        {featured && (featured.length
+          ? <ProductGrid products={featured} />
+          : <p className="notice">Aucun produit agricole récent à présenter.</p>)}
       </section>
     </div>
   )
@@ -128,7 +132,7 @@ export function Catalog() {
 
   return (
     <div className="container page">
-      <header className="page-heading"><h1>Catalogue</h1></header>
+      <header className="page-heading"><h1>Catalogue</h1><p>Semences, irrigation et équipements pour vos cultures.</p></header>
       <div className="catalog-controls">
         <SearchForm key={search} initialValue={search} onSearch={(value) => updateFilter('search', value)} />
         <label className="category-select">
@@ -180,7 +184,7 @@ export function ProductDetail() {
             {product.category && <Link className="text-link" to={`/catalogue?category_id=${product.category.id}`}>{product.category.name}</Link>}
             <h1>{product.name}</h1>
             <strong className="detail-price">{price.format(product.price)}</strong>
-            <p className="stock">{product.stock > 0 ? `${product.stock} en stock` : 'Rupture de stock'}</p>
+            <p className="stock" data-available={product.stock > 0}>{product.stock > 0 ? `${product.stock} en stock` : 'Rupture de stock'}</p>
             <AddToCart key={product.id} product={product} />
             {product.description && <section><h2>Description</h2><p>{product.description}</p></section>}
           </div>
