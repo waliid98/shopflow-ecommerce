@@ -49,8 +49,8 @@ class AdminDashboardController extends Controller
                 'low_stock' => (clone $products)->whereBetween('stock', [1, AdminProductController::LOW_STOCK])->count(),
             ],
             'sales' => $sales,
-            'recent_orders' => Order::query()->select(['id', 'user_id', 'reference', 'status', 'total', 'created_at'])
-                ->with('user:id,name')->latest('id')->limit(5)->get(),
+            'recent_orders' => Order::query()->select(['id', 'user_id', 'reference', 'status', 'total', 'payment_method', 'created_at'])
+                ->with(['user:id,name', 'payment'])->latest('id')->limit(5)->get(),
             'top_products' => $top,
             'stock_alerts' => $products->where('stock', '<=', AdminProductController::LOW_STOCK)
                 ->orderBy('stock')->orderBy('id')->limit(6)->get(['id', 'name', 'stock']),

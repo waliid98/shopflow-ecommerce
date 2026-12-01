@@ -70,3 +70,12 @@ export const saveReview = async (token, productId, reviewId, data) => {
 }
 export const deleteReview = (token, reviewId) =>
   api.delete(`/reviews/${encodeURIComponent(reviewId)}`, authorization(token)).then(() => null)
+
+export const getPaymentOptions = async (signal) =>
+  (await api.get('/payment-options', { signal })).data.data
+export const getPayment = async (token, id, signal) =>
+  (await api.get(`/orders/${encodeURIComponent(id)}/payment`, { ...authorization(token), signal })).data.data
+export const startPayment = async (token, id) =>
+  (await api.post(`/orders/${encodeURIComponent(id)}/payment/session`, null, authorization(token))).data.data
+export const cancelPayment = async (token, id) =>
+  (await api.post(`/orders/${encodeURIComponent(id)}/payment/cancel`, null, authorization(token))).data.data

@@ -11,6 +11,7 @@ use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\CartController;
 use App\Http\Controllers\Api\CategoryController;
 use App\Http\Controllers\Api\OrderController;
+use App\Http\Controllers\Api\PaymentController;
 use App\Http\Controllers\Api\ProductController;
 use App\Http\Controllers\Api\ReviewController;
 use Illuminate\Http\Request;
@@ -35,6 +36,9 @@ Route::get('/categories/{category}', [CategoryController::class, 'show']);
 Route::get('/products', [ProductController::class, 'index']);
 Route::get('/products/{product}', [ProductController::class, 'show']);
 Route::get('/products/{product}/reviews', [ReviewController::class, 'index'])->whereNumber('product');
+
+Route::get('/payment-options', [PaymentController::class, 'options']);
+Route::post('/stripe/webhook', [PaymentController::class, 'webhook'])->name('stripe.webhook');
 
 Route::middleware('throttle:5,1')->group(function () {
     Route::post('/register', [AuthController::class, 'register']);
@@ -63,6 +67,10 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/{id}', 'show')->whereNumber('id');
         Route::patch('/{id}/cancel', 'cancel')->whereNumber('id');
     });
+
+    Route::get('/orders/{id}/payment', [PaymentController::class, 'show'])->whereNumber('id');
+    Route::post('/orders/{id}/payment/session', [PaymentController::class, 'start'])->whereNumber('id')->middleware('throttle:10,1');
+    Route::post('/orders/{id}/payment/cancel', [PaymentController::class, 'cancel'])->whereNumber('id')->middleware('throttle:10,1');
 
     Route::get('/products/{product}/review', [ReviewController::class, 'own'])->whereNumber('product');
     Route::post('/products/{product}/reviews', [ReviewController::class, 'store'])->whereNumber('product');

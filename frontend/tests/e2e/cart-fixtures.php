@@ -1,6 +1,8 @@
 <?php
 
 use App\Models\Category;
+use App\Models\Order;
+use App\Models\Payment;
 use App\Models\Product;
 use App\Models\User;
 use Illuminate\Contracts\Console\Kernel;
@@ -9,7 +11,7 @@ use Illuminate\Support\Facades\Storage;
 
 $mode = $argv[1] ?? '';
 $tag = $argv[2] ?? '';
-if (PHP_SAPI !== 'cli' || ! in_array($mode, ['setup', 'admin-setup', 'cleanup', 'lock', 'review-lock', 'overflow', 'reset-stock'], true) || ! preg_match('/^[a-f0-9]{32}$/D', $tag)) {
+if (PHP_SAPI !== 'cli' || ! in_array($mode, ['setup', 'admin-setup', 'cleanup', 'lock', 'review-lock', 'payment-start', 'payment-lock', 'overflow', 'reset-stock'], true) || ! preg_match('/^[a-f0-9]{32}$/D', $tag)) {
     exit(1);
 }
 
@@ -25,6 +27,33 @@ $emails = ["cart-e2e-a-$tag@example.test", "cart-e2e-b-$tag@example.test"];
 $slug = "cart-e2e-$tag";
 $productSlugs = ["$slug-a", "$slug-b", "$slug-admin-product"];
 $categorySlugs = [$slug, "$slug-admin-category", "$slug-admin-empty"];
+
+if (in_array($mode, ['payment-start', 'payment-lock'], true)) {
+    $customer = User::where('email', $emails[1])->firstOrFail();
+    DB::transaction(function () use ($customer, $mode) {
+        $order = $customer->orders()->where('payment_method', Order::STRIPE_CARD)
+            ->latest('id')->lockForUpdate()->firstOrFail();
+        $payment = $order->payment()->lockForUpdate()->firstOrFail();
+        if ($mode === 'payment-lock') {
+            fwrite(STDOUT, "LOCKED\n");
+            fflush(STDOUT);
+            fgets(STDIN);
+
+            return;
+        }
+        if ($payment->status !== Payment::PENDING) {
+            throw new RuntimeException('Payment fixture is not pending.');
+        }
+        $payment->started_at = now();
+        $payment->save();
+
+        echo json_encode([
+            'id' => $order->id, 'orderReference' => $order->reference,
+            'paymentReference' => $payment->reference, 'amount' => $payment->amount_minor,
+        ], JSON_THROW_ON_ERROR);
+    });
+    exit;
+}
 
 if ($mode === 'review-lock') {
     DB::transaction(function () use ($emails) {
@@ -55,11 +84,14 @@ if (in_array($mode, ['overflow', 'reset-stock'], true)) {
 
 if ($mode === 'cleanup') {
     $images = Product::whereIn('slug', $productSlugs)->where('image', 'like', '/api/product-images/%')->pluck('image');
-    $remaining = DB::transaction(function () use ($emails, $categorySlugs, $productSlugs) {
+    $remaining = DB::transaction(function () use ($emails, $categorySlugs, $productSlugs, $tag) {
         $users = User::whereIn('email', $emails)->get();
         $userIds = $users->modelKeys();
         $orderIds = DB::table('orders')->whereIn('user_id', $userIds)->pluck('id');
         $cartIds = DB::table('carts')->whereIn('user_id', $userIds)->pluck('id');
+
+        DB::table('payments')->whereIn('order_id', $orderIds)->delete();
+        DB::table('stripe_webhook_events')->whereRaw('LEFT(id, ?) = ?', [strlen('evt_'.$tag.'_'), 'evt_'.$tag.'_'])->delete();
 
         foreach ($users as $user) {
             $user->tokens()->delete();
@@ -76,6 +108,8 @@ if ($mode === 'cleanup') {
             + DB::table('reviews')->whereIn('user_id', $userIds)->count()
             + DB::table('addresses')->whereIn('user_id', $userIds)->count()
             + DB::table('orders')->whereIn('user_id', $userIds)->count()
+            + DB::table('payments')->whereIn('order_id', $orderIds)->count()
+            + DB::table('stripe_webhook_events')->whereRaw('LEFT(id, ?) = ?', [strlen('evt_'.$tag.'_'), 'evt_'.$tag.'_'])->count()
             + DB::table('order_items')->whereIn('order_id', $orderIds)->count()
             + DB::table('carts')->whereIn('user_id', $userIds)->count()
             + DB::table('cart_items')->whereIn('cart_id', $cartIds)->count();

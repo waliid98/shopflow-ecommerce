@@ -9,7 +9,7 @@ AgriNova is a Moroccan agricultural storefront built with Laravel and React. It 
 - Registration, login, profile access, and logout with Sanctum bearer tokens. Logout revokes the token used for the request.
 - Client and Admin roles. Public registration creates a Client account, and the Admin API route enforces a server-side authorization check.
 - Persistent cart for signed-in users, with quantity updates, item removal, a navbar quantity counter, and stock validation.
-- Checkout with saved Moroccan addresses and payment on delivery, plus order confirmation, history, tracking, and cancellation of pending orders.
+- Checkout with saved Moroccan addresses, payment on delivery or Stripe Checkout in test mode, plus order confirmation, history, tracking, and cancellation of pending orders.
 - Request validation, authentication rate limiting, and loading, error, and empty states in the storefront.
 - Responsive administration at `/admin` with database-backed sales, inventory alerts, catalog management, order fulfillment, and customer histories.
 - Verified product reviews with customer editing, moderation, public rating breakdowns, and rating filters in the catalog.
@@ -113,7 +113,7 @@ Send `product_id` and `quantity` as positive JSON integers, for example `{"produ
 Run `php artisan migrate` from `backend/` on an existing installation. The two additive migrations create `addresses`, `orders`, and `order_items`.
 
 - Shipping is free for this phase (`0.00 MAD`) and limited to Morocco. An address requires `recipient`, `phone`, `line1`, `city`, and a five-digit string `postal_code`. The optional `line2` stores delivery details. The order records the selected address and account email at checkout.
-- Payment is collected on delivery (`cash_on_delivery`). The server calculates line totals and the subtotal from current product rows, adds the fixed shipping fee, and stores the result as decimal amounts in MAD. The checkout preview uses the cart estimate. The confirmation displays the amounts recorded by the server.
+- Payment defaults to collection on delivery (`cash_on_delivery`). A configured sandbox also accepts `stripe_card`. The server calculates line totals and the subtotal from current product rows, adds the fixed shipping fee, and stores the result as decimal amounts in MAD. The checkout preview uses the cart estimate. The confirmation displays the amounts recorded by the server.
 - `POST /api/orders` accepts a numeric `address_id` and a UUID `idempotency_key`. A new order returns `201`. Replaying the same key and address returns the original order with `200`, including after the address is edited or removed. Using the same key with a different address returns `409`. An empty cart or unavailable stock returns `422`. Orders and addresses belonging to another user return `404`.
 - Checkout serializes against the same user's cart mutations and locks product rows in ID order. Order snapshots, stock deduction, and cart clearing commit together. Cancellation restores inventory in the same transaction as the status update. Order lines keep their historic names, quantities, and prices. Referenced products can be deactivated and are protected against physical deletion so inventory can still be restored.
 - Orders start as `pending`. The customer views support `pending`, `confirmed`, `shipped`, `delivered`, and `cancelled`. The customer can only move a pending order to `cancelled`. An ineligible cancellation, including a repeat, returns `409`. Administrators manage fulfillment and have a separate transition policy.
@@ -166,6 +166,39 @@ Only approved reviews contribute to the average, counts, distribution and minimu
 | `DELETE /api/admin/reviews/{id}` | Remove a review using its revision |
 
 The storefront offers reviews on product pages and delivered orders. The administration view is at `/admin/avis` and is linked from the dashboard's pending-review counter.
+
+## Stripe Checkout (test mode)
+
+Apply the additive migration with `php artisan migrate`. Set these variables in `backend/.env` using credentials from the **same Stripe test account**. The checked-in sample contains empty secrets.
+
+| Variable | Use |
+| --- | --- |
+| `STRIPE_SECRET` | Test secret API key with the `sk_test_` prefix |
+| `STRIPE_WEBHOOK_SECRET` | Signing secret for the test webhook endpoint or the local Stripe CLI listener |
+| `STRIPE_FRONTEND_URL` | Frontend origin used for Checkout return routes |
+
+The backend checks whether the account can charge and whether MAD is listed for its country before opening Checkout. Stripe validates the final charge capability and amount limits. The total in MAD is taken from the stored order and sent in minor units. The browser sends the method choice only. Live keys and live events are rejected. Card details stay on the hosted Stripe page. The application retains identifiers, amounts, statuses, dates and event IDs, without retaining webhook bodies. See Stripe's [currency reference](https://docs.stripe.com/currencies) and [Checkout Session API](https://docs.stripe.com/api/checkout/sessions/create).
+
+| Method and endpoint | Purpose |
+| --- | --- |
+| `GET /api/payment-options` | Reports whether Stripe test credentials are configured |
+| `POST /api/orders` | Optionally accepts `payment_method: stripe_card`; defaults to cash on delivery |
+| `GET /api/orders/{id}/payment` | Reads the current owner's payment status |
+| `POST /api/orders/{id}/payment/session` | Returns or reopens the same Stripe test Checkout Session |
+| `POST /api/orders/{id}/payment/cancel` | Releases an unopened reservation or asks Stripe to expire an open session |
+| `POST /api/stripe/webhook` | Accepts signed test events and applies each eligible event once |
+
+The three order payment endpoints require Sanctum and ownership. Session and cancellation requests are rate limited. The webhook authenticates the raw request using `Stripe-Signature` and a five-minute timestamp tolerance. Register `checkout.session.completed`, `checkout.session.expired`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `payment_intent.payment_failed`, and `charge.refunded`. The callback URL is `/api/stripe/webhook`. The pages at `/paiement/:id/retour`, `/annulation`, and `/echec` all read the server's status. Only a signed event or an authenticated response from Stripe can show a confirmed payment. See [Stripe webhook verification](https://docs.stripe.com/webhooks/signature).
+
+Each card order has one payment and one stable Stripe idempotency key. Its stock is reserved in the checkout transaction for up to one hour. A fresh session must be opened while at least 31 minutes remain. A card decline keeps an open session eligible for retry. Stock is restored once when Stripe confirms expiry or definitive failure, or when a customer cancels an unopened reservation. A full refund received from Stripe restores stock only for orders that have yet to ship. A refund after shipment changes the payment status and leaves the fulfillment and inventory history intact. Partial refunds do not change the payment status or restore stock. The application does not initiate refunds.
+
+Run `php artisan schedule:work` locally, or schedule `php artisan schedule:run` every minute. The scheduler runs `php artisan payments:reconcile` every five minutes. An opened session needs a definitive result from Stripe before releasing stock. If the session creation response is lost, the reconciler replays the same request inside the Stripe idempotency retention window. If reconciliation still cannot prove the outcome, the order stays reserved for manual verification in the sandbox. Do not change the Stripe account or the frontend origin while uncertain reservations remain. Staff can fulfill card orders once Stripe confirms payment. Orders awaiting a full refund cannot be cancelled by the generic admin status action.
+
+### Payment validation
+
+With the local Laravel and Vite servers already running and MySQL migrated, run `npm run test:e2e:payments` from `frontend/`. The script uses Microsoft Edge and starts two isolated local PHP workers with synthetic test settings. The hosted page and session creation are simulated. Signed webhook requests are delivered over local HTTP to both workers, with real MySQL state and row locking. The script removes its tagged orders, payments, stock fixtures and events. Reports and screenshots are written to the ignored `cart-validation/payments-<timestamp>/` directory.
+
+For sandbox validation with Stripe itself, configure the account, start the Stripe CLI listener forwarding to `http://127.0.0.1:8000/api/stripe/webhook`, then check the MAD total, successful and declined test cards, returning from Checkout, expiration, and a full test refund in the Dashboard. Verify signature delivery and inventory after each case. Use only Stripe's [test payment methods](https://docs.stripe.com/testing).
 
 ## Checks
 
@@ -243,7 +276,7 @@ With migrations applied and Vite plus both Laravel processes running as for the 
 
 ## Roadmap
 
-- Online payment.
+- Production payments after sandbox acceptance.
 
 ## Third-party notices
 

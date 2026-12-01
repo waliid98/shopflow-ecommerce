@@ -5,6 +5,7 @@ import AuthProvider from './AuthProvider'
 import CartPage from './CartPage'
 import CartProvider from './CartProvider'
 import Checkout from './Checkout'
+import PaymentPage from './PaymentPage'
 import { OrderDetail, Orders } from './Orders'
 import { Catalog, Home, ProductDetail } from './Catalog'
 import ShopLayout from './ShopLayout'
@@ -62,6 +63,7 @@ export default function App() {
                 <Route path="profil" element={<Profile />} />
                 <Route path="panier" element={<CartPage />} />
                 <Route path="checkout" element={<Checkout />} />
+                <Route path="paiement/:id/:outcome" element={<PaymentPage />} />
                 <Route path="commande/confirmation/:id" element={<OrderDetail confirmation />} />
                 <Route path="mes-commandes" element={<Orders />} />
                 <Route path="mes-commandes/:id" element={<OrderDetail />} />

@@ -31,7 +31,7 @@ class AdminCustomerController extends Controller
         return response()->json(['data' => [
             'customer' => $customer,
             'revenue' => AdminDashboardController::money($revenue),
-            'orders' => $customer->orders()->select(['id', 'reference', 'status', 'total', 'created_at'])->latest('id')->paginate(15),
+            'orders' => $customer->orders()->select(['id', 'reference', 'status', 'total', 'payment_method', 'created_at'])->with('payment')->latest('id')->paginate(15),
         ]]);
     }
 }

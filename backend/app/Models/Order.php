@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Order extends Model
 {
@@ -19,6 +20,8 @@ class Order extends Model
     public const CANCELLED = 'cancelled';
 
     public const CASH_ON_DELIVERY = 'cash_on_delivery';
+
+    public const STRIPE_CARD = 'stripe_card';
 
     public const SHIPPING_FEE = '0.00';
 
@@ -43,6 +46,11 @@ class Order extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    public function payment(): HasOne
+    {
+        return $this->hasOne(Payment::class);
     }
 
     public function items(): HasMany

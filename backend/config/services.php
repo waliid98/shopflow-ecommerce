@@ -2,6 +2,12 @@
 
 return [
 
+    'stripe' => [
+        'secret' => env('STRIPE_SECRET'),
+        'webhook_secret' => env('STRIPE_WEBHOOK_SECRET'),
+        'frontend_url' => env('STRIPE_FRONTEND_URL', 'http://127.0.0.1:5173'),
+    ],
+
     /*
     |--------------------------------------------------------------------------
     | Third Party Services

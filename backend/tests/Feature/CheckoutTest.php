@@ -70,7 +70,7 @@ class CheckoutTest extends TestCase
         $address = $user->addresses()->create($this->addressFields());
         $product = $this->product();
         $this->add($product, 2);
-        $payload = $this->checkout($address->id) + ['total' => '0.01', 'payment_method' => 'card'];
+        $payload = $this->checkout($address->id) + ['total' => '0.01', 'payment_method' => 'cash_on_delivery'];
 
         $order = $this->postJson('/api/orders', $payload)->assertCreated()
             ->assertJsonPath('data.subtotal', '25.50')->assertJsonPath('data.shipping_fee', '0.00')

@@ -11,6 +11,7 @@
     "test:e2e:checkout": "node tests/e2e/checkout.mjs",
     "test:e2e:admin": "node tests/e2e/admin.mjs",
     "test:e2e:reviews": "node tests/e2e/reviews.mjs",
+    "test:e2e:payments": "node tests/e2e/payments.mjs",
     "preview": "vite preview"
   },
   "dependencies": {

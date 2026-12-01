@@ -17,8 +17,8 @@ class AdminOrderController extends Controller
             'status' => 'nullable|in:pending,confirmed,shipped,delivered,cancelled',
         ]);
 
-        $orders = Order::query()->with('user:id,name,email')
-            ->select(['id', 'user_id', 'reference', 'status', 'total', 'created_at'])
+        $orders = Order::query()->with(['user:id,name,email', 'payment'])
+            ->select(['id', 'user_id', 'reference', 'status', 'total', 'payment_method', 'created_at'])
             ->when($filters['status'] ?? null, fn ($query, $status) => $query->where('status', $status))
             ->when($filters['search'] ?? null, fn ($query, $search) => $query->where(fn ($query) => $query
                 ->where('reference', 'like', '%'.$search.'%')
@@ -33,7 +33,7 @@ class AdminOrderController extends Controller
     {
         $order = Order::findOrFail($id);
 
-        return response()->json(['data' => $order->load(['items', 'user:id,name,email'])]);
+        return response()->json(['data' => $order->load(['items', 'user:id,name,email', 'payment'])]);
     }
 
     public function status(Request $request, string $id, OrderTransitions $transitions): JsonResponse

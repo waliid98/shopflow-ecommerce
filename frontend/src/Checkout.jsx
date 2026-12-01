@@ -2,8 +2,9 @@ import { useCallback, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from './auth-context'
 import { useCart } from './cart-context'
-import { createOrder, getAddresses, getCart, removeAddress, saveAddress } from './api/axios'
+import { createOrder, getAddresses, getCart, getPaymentOptions, removeAddress, saveAddress, startPayment } from './api/axios'
 import { money, orderError } from './order-format'
+import { cashOnDelivery, redirectToStripe, stripeCard } from './payment'
 import { RequestStatus } from './ShopLayout'
 import useRequest from './use-request'
 
@@ -64,6 +65,9 @@ export default function Checkout() {
   const { token, user } = useAuth()
   const { cart, request: cartRequest, busy: cartBusy, mutate } = useCart()
   const navigate = useNavigate()
+  const paymentOptions = useRequest(getPaymentOptions)
+  const [method, setMethod] = useState(cashOnDelivery)
+  const [redirecting, setRedirecting] = useState(false)
   const addressRequest = useRequest(useCallback((signal) => getAddresses(token, signal), [token]))
   const [addresses, setAddresses] = useState(null)
   const [selected, setSelected] = useState(null)
@@ -100,7 +104,7 @@ export default function Checkout() {
 
   async function submit() {
     setMessage('')
-    const payload = attempt ?? { address_id: chosen.id, idempotency_key: crypto.randomUUID() }
+    const payload = attempt ?? { address_id: chosen.id, idempotency_key: crypto.randomUUID(), payment_method: method }
     let order
     try {
       await mutate(async () => {
@@ -111,7 +115,19 @@ export default function Checkout() {
       })
       if (order) {
         sessionStorage.removeItem(storageKey)
-        navigate('/commande/confirmation/' + order.id, { replace: true })
+        if (order.payment_method === stripeCard) {
+          setRedirecting(true)
+          try {
+            const { url } = await startPayment(token, order.id)
+            redirectToStripe(url)
+          } catch {
+            navigate('/paiement/' + order.id + '/echec', { replace: true })
+          } finally {
+            setRedirecting(false)
+          }
+        } else {
+          navigate('/commande/confirmation/' + order.id, { replace: true })
+        }
       }
     } catch (error) {
       if ([401, 404, 409, 422].includes(error.response?.status)) {
@@ -178,10 +194,17 @@ export default function Checkout() {
                 </dl>
               </>
             )}
-            <p><strong>Paiement à la livraison</strong></p>
+            <fieldset className="address-list">
+              <legend>Mode de paiement</legend>
+              <label className="address-option"><span><input type="radio" name="payment_method" checked={(attempt?.payment_method ?? method) === cashOnDelivery}
+                disabled={Boolean(attempt)} onChange={() => setMethod(cashOnDelivery)} /> Paiement à la livraison</span></label>
+              <label className="address-option"><span><input type="radio" name="payment_method" checked={(attempt?.payment_method ?? method) === stripeCard}
+                disabled={Boolean(attempt) || !paymentOptions.data?.stripe_test_enabled} onChange={() => setMethod(stripeCard)} /> Carte bancaire (test Stripe)</span></label>
+              {paymentOptions.status !== 'loading' && !paymentOptions.data?.stripe_test_enabled && <p>Carte indisponible sur cet environnement.</p>}
+            </fieldset>
             {message && <p className="form-error" role="alert">{message}</p>}
-            <button type="button" className="button button-dark" disabled={cartBusy || (!attempt && (!chosen || Boolean(addressForm) || deleting))} onClick={submit}>
-              {cartBusy ? 'Validation…' : attempt ? 'Réessayer la validation' : 'Confirmer ma commande'}
+            <button type="button" className="button button-dark" disabled={cartBusy || redirecting || (!attempt && (!chosen || Boolean(addressForm) || deleting))} onClick={submit}>
+              {cartBusy || redirecting ? 'Validation…' : attempt ? 'Réessayer la validation' : 'Confirmer ma commande'}
             </button>
           </section>
         </div>

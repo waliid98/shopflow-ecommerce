@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ChevronLeft, ChevronRight, Search } from 'lucide-react'
 import { money, orderDate, orderStatuses } from '../order-format'
+import { paymentLabel } from '../payment'
 import { RequestStatus } from '../ShopLayout'
 
 export function AdminHeading({ title, action, children }) {
@@ -47,12 +48,12 @@ export function OrderBadge({ status }) {
 
 export function OrderTable({ orders, customer = true }) {
   if (!orders.length) return <p className="admin-empty">Aucune commande.</p>
-  const columns = ['Référence', ...(customer ? ['Client'] : []), 'Date', 'Statut', 'Total']
+  const columns = ['Référence', ...(customer ? ['Client'] : []), 'Date', 'Statut', 'Paiement', 'Total']
   return <AdminTable label="Commandes" columns={columns}>
     {orders.map((order) => <tr key={order.id}>
       <td><Link className="text-link admin-order-reference" to={'/admin/commandes/' + order.id}>{order.reference}</Link></td>
       {customer && <td>{order.user?.name ?? '—'}</td>}
-      <td>{orderDate.format(new Date(order.created_at))}</td><td><OrderBadge status={order.status} /></td><td>{money.format(order.total)}</td>
+      <td>{orderDate.format(new Date(order.created_at))}</td><td><OrderBadge status={order.status} /></td><td>{paymentLabel(order)}</td><td>{money.format(order.total)}</td>
     </tr>)}
   </AdminTable>
 }

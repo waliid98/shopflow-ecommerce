@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import { adminWrite } from '../api/axios'
 import { useAuth } from '../auth-context'
 import { money, orderDate, orderStatuses } from '../order-format'
+import { paymentLabel, stripeCard } from '../payment'
 import { adminError, useAdminList, useAdminResource } from './admin-data'
 import { AdminHeading, AdminLoad, AdminPagination, AdminSearch, AdminTable, OrderBadge, OrderTable } from './AdminUI'
 
@@ -59,12 +60,15 @@ function OrderDetail({ id }) {
     <AdminLoad request={request}>{(original) => {
       const order = updated ?? original
       const address = order.delivery_address
+      const available = (nextStatuses[order.status] ?? []).filter(([status]) => order.payment_method !== stripeCard
+        || (status !== 'cancelled' && (order.payment?.status === 'paid'
+          || (status === 'delivered' && order.payment?.status === 'refunded'))))
       return <>
         <section className="admin-panel admin-order-title">
           <div><h2>{order.reference}</h2><p>{orderDate.format(new Date(order.created_at))} · {money.format(order.total)}</p></div>
           <div role="status"><OrderBadge status={order.status} /></div>
           <div className="admin-actions">
-            {(nextStatuses[order.status] ?? []).map(([status, label]) => <button key={status} type="button" disabled={busy}
+            {available.map(([status, label]) => <button key={status} type="button" disabled={busy}
               className={'button ' + (status === 'cancelled' ? 'button-outline' : 'button-dark')}
               onClick={() => status === 'cancelled' ? setCancel(true) : update(status)}>{label}</button>)}
           </div>
@@ -85,7 +89,7 @@ function OrderDetail({ id }) {
             </AdminTable>
             <dl className="order-totals"><div><dt>Sous-total</dt><dd>{money.format(order.subtotal)}</dd></div><div><dt>Livraison</dt><dd>{money.format(order.shipping_fee)}</dd></div>
               <div><dt>Total</dt><dd><strong>{money.format(order.total)}</strong></dd></div></dl>
-            <p>Paiement à la livraison</p>
+            <p>{paymentLabel(order)}{order.payment_method === stripeCard && ' · Stripe test'}</p>
           </section>
         </div>
       </>

@@ -3,6 +3,7 @@ import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { cancelOrder, getOrder, getOrders } from './api/axios'
 import { useAuth } from './auth-context'
 import { money, orderDate, orderError, orderStatuses } from './order-format'
+import { paymentLabel, stripeCard } from './payment'
 import { RequestStatus } from './ShopLayout'
 import useRequest from './use-request'
 import { CustomerReview } from './ProductReviews'
@@ -30,7 +31,7 @@ export function Orders() {
             {result.data.map((order) => (
               <li key={order.id}>
                 <Link className="order-panel order-list-link" to={'/mes-commandes/' + order.id}>
-                  <span><strong>{order.reference}</strong><br /><time dateTime={order.created_at}>{orderDate.format(new Date(order.created_at))}</time></span>
+                  <span><strong>{order.reference}</strong><br /><time dateTime={order.created_at}>{orderDate.format(new Date(order.created_at))}</time><br />{paymentLabel(order)}</span>
                   <Status value={order.status} />
                   <strong>{money.format(order.total)}</strong>
                 </Link>
@@ -103,7 +104,7 @@ function OrderView({ id, confirmation }) {
                 {address.postal_code} {address.city}, Maroc<br />{address.phone}<br />{address.email}</address>
               {error && <p className="form-error" role="alert">{error}</p>}
               {confirmation ? <Link className="button button-dark" to={'/mes-commandes/' + order.id}>Suivre ma commande</Link> :
-                order.status === 'pending' && (
+                order.status === 'pending' && order.payment_method !== stripeCard && (
                   <div className="order-actions">
                     {confirmCancel ? (
                       <>
@@ -127,7 +128,8 @@ function OrderView({ id, confirmation }) {
                 <div><dt>Livraison</dt><dd>{money.format(order.shipping_fee)}</dd></div>
                 <div><dt>Total</dt><dd><strong>{money.format(order.total)}</strong></dd></div>
               </dl>
-              <p><strong>Paiement à la livraison</strong></p>
+              <p><strong>{paymentLabel(order)}</strong></p>
+              {order.payment_method === stripeCard && <Link className="text-link" to={'/paiement/' + order.id + '/retour'}>Suivre le paiement</Link>}
             </section>
           </div>
           {order.status === 'delivered' && <section className="order-panel order-review-list">
