@@ -136,6 +136,37 @@ class AuthenticationTest extends TestCase
             ->getJson('/api/admin/user')->assertOk()->assertJsonPath('role', 'admin');
     }
 
+    public function test_api_requires_bearer_authentication_and_expires_old_tokens(): void
+    {
+        $client = User::factory()->create();
+        $this->actingAs($client, 'web')->getJson('/api/user')->assertUnauthorized();
+
+        $this->app['auth']->forgetGuards();
+        $token = $client->createToken('expired');
+        $token->accessToken->forceFill([
+            'created_at' => now()->subMinutes(config('sanctum.expiration') + 1),
+        ])->save();
+
+        $this->withToken($token->plainTextToken)->getJson('/api/user')->assertUnauthorized();
+    }
+
+    public function test_cors_only_allows_the_configured_frontend_without_cookies(): void
+    {
+        config(['cors.allowed_origins' => ['https://shop.example.com', 'https://preview.example.com']]);
+        $headers = [
+            'Access-Control-Request-Method' => 'POST',
+            'Access-Control-Request-Headers' => 'authorization, content-type',
+        ];
+
+        $this->options('/api/orders', [], $headers + ['Origin' => 'https://shop.example.com'])
+            ->assertNoContent()
+            ->assertHeader('Access-Control-Allow-Origin', 'https://shop.example.com')
+            ->assertHeaderMissing('Access-Control-Allow-Credentials');
+
+        $this->options('/api/orders', [], $headers + ['Origin' => 'https://other.example.com'])
+            ->assertHeaderMissing('Access-Control-Allow-Origin');
+    }
+
     private function registrationData(): array
     {
         return [

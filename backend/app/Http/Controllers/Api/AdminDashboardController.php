@@ -36,17 +36,26 @@ class AdminDashboardController extends Controller
             ->where('orders.status', Order::DELIVERED)
             ->selectRaw('products.id, products.name, SUM(order_items.quantity) as quantity')
             ->groupBy('products.id', 'products.name')->orderByDesc('quantity')->orderBy('products.id')->limit(5)->get();
+        $orderMetrics = Order::query()
+            ->selectRaw('COUNT(*) AS total_count, COUNT(CASE WHEN status = ? THEN 1 END) AS pending_count', [Order::PENDING])
+            ->selectRaw('SUM(CASE WHEN status = ? THEN total ELSE 0 END) AS revenue', [Order::DELIVERED])
+            ->first();
+        $productMetrics = (clone $products)->selectRaw(
+            'COUNT(*) AS total_count, COUNT(CASE WHEN stock = 0 THEN 1 END) AS out_of_stock,
+            COUNT(CASE WHEN stock BETWEEN 1 AND ? THEN 1 END) AS low_stock',
+            [AdminProductController::LOW_STOCK],
+        )->first();
 
         return response()->json(['data' => [
             'metrics' => [
-                'revenue' => self::money($delivered->sum('total')),
-                'orders' => Order::count(),
+                'revenue' => self::money($orderMetrics->revenue ?? 0),
+                'orders' => (int) $orderMetrics->total_count,
                 'customers' => User::where('role', User::ROLE_CLIENT)->count(),
-                'products' => (clone $products)->count(),
-                'pending' => Order::where('status', Order::PENDING)->count(),
+                'products' => (int) $productMetrics->total_count,
+                'pending' => (int) $orderMetrics->pending_count,
                 'pending_reviews' => Review::where('status', Review::PENDING)->count(),
-                'out_of_stock' => (clone $products)->where('stock', 0)->count(),
-                'low_stock' => (clone $products)->whereBetween('stock', [1, AdminProductController::LOW_STOCK])->count(),
+                'out_of_stock' => (int) $productMetrics->out_of_stock,
+                'low_stock' => (int) $productMetrics->low_stock,
             ],
             'sales' => $sales,
             'recent_orders' => Order::query()->select(['id', 'user_id', 'reference', 'status', 'total', 'payment_method', 'created_at'])

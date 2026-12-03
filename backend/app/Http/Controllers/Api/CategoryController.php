@@ -10,7 +10,7 @@ class CategoryController extends Controller
 {
     public function index(): JsonResponse
     {
-        $categories = Category::withCount(['products' => fn ($query) => $query->whereNull('archived_at')])
+        $categories = Category::withCount(['products' => fn ($query) => $query->where('is_active', true)->whereNull('archived_at')])
             ->orderBy('name')
             ->get();
 
@@ -24,7 +24,7 @@ class CategoryController extends Controller
     {
         return response()->json([
             'success' => true,
-            'data' => $category->load(['products' => fn ($query) => $query->whereNull('archived_at')]),
+            'data' => $category->load(['products' => fn ($query) => $query->where('is_active', true)->whereNull('archived_at')]),
         ]);
     }
 }

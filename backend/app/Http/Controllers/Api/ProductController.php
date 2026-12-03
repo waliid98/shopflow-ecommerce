@@ -12,18 +12,18 @@ class ProductController extends Controller
 {
     public function index(Request $request): JsonResponse
     {
-        $minRating = $request->validate(['min_rating' => 'nullable|integer|between:1,5'])['min_rating'] ?? null;
+        $filters = $request->validate([
+            'search' => 'nullable|string|max:255',
+            'category_id' => 'nullable|integer|min:1',
+            'min_rating' => 'nullable|integer|between:1,5',
+        ]);
         $products = Product::with('category')->withAvg('approvedReviews as review_average', 'rating')
             ->withCount('approvedReviews as review_count')
-            ->when($minRating, fn ($query, $minimum) => $query->whereIn('products.id',
+            ->when($filters['min_rating'] ?? null, fn ($query, $minimum) => $query->whereIn('products.id',
                 Review::query()->approved()->select('product_id')->groupBy('product_id')->havingRaw('AVG(rating) >= ?', [(int) $minimum])))
             ->where('is_active', true)
-            ->when($request->filled('search'), function ($query) use ($request) {
-                $query->where('name', 'like', '%'.$request->search.'%');
-            })
-            ->when($request->filled('category_id'), function ($query) use ($request) {
-                $query->where('category_id', $request->category_id);
-            })
+            ->when($request->filled('search'), fn ($query) => $query->where('name', 'like', '%'.$filters['search'].'%'))
+            ->when($filters['category_id'] ?? null, fn ($query, $id) => $query->where('category_id', $id))
             ->orderByDesc('id')
             ->paginate(12);
 

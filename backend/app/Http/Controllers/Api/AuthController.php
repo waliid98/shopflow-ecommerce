@@ -68,7 +68,7 @@ class AuthController extends Controller
             'success' => true,
             'data' => [
                 'user' => $user,
-                'token' => $user->createToken('shopflow-api')->plainTextToken,
+                'token' => $user->createToken('agrinova-api')->plainTextToken,
                 'token_type' => 'Bearer',
             ],
         ], $status)->header('Cache-Control', 'no-store');

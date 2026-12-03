@@ -28,3 +28,4 @@ Artisan::command('payments:reconcile', function (OnlinePayments $payments) {
 })->purpose('Réconcilier les réservations carte expirées en mode test');
 
 Schedule::command('payments:reconcile')->everyFiveMinutes()->withoutOverlapping();
+Schedule::command('sanctum:prune-expired --hours=24')->daily()->withoutOverlapping();

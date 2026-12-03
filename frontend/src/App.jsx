@@ -1,20 +1,24 @@
-import { useEffect } from 'react'
+import { lazy, Suspense, useEffect } from 'react'
 import { BrowserRouter, Link, Route, Routes, useLocation } from 'react-router-dom'
 import { AccountForm, PrivateRoute, Profile } from './Account'
 import AuthProvider from './AuthProvider'
 import CartPage from './CartPage'
 import CartProvider from './CartProvider'
-import Checkout from './Checkout'
-import PaymentPage from './PaymentPage'
 import { OrderDetail, Orders } from './Orders'
 import { Catalog, Home, ProductDetail } from './Catalog'
 import ShopLayout from './ShopLayout'
-import AdminDashboard from './admin/AdminDashboard'
-import AdminLayout from './admin/AdminLayout'
-import AdminReviews from './admin/AdminReviews'
-import { AdminCategories, AdminProducts } from './admin/AdminCatalog'
-import { AdminCustomerDetail, AdminCustomers } from './admin/AdminCustomers'
-import { AdminOrderDetail, AdminOrders } from './admin/AdminOrders'
+
+const Checkout = lazy(() => import('./Checkout'))
+const PaymentPage = lazy(() => import('./PaymentPage'))
+const AdminDashboard = lazy(() => import('./admin/AdminDashboard'))
+const AdminLayout = lazy(() => import('./admin/AdminLayout'))
+const AdminReviews = lazy(() => import('./admin/AdminReviews'))
+const AdminCategories = lazy(() => import('./admin/AdminCatalog').then((module) => ({ default: module.AdminCategories })))
+const AdminProducts = lazy(() => import('./admin/AdminCatalog').then((module) => ({ default: module.AdminProducts })))
+const AdminCustomerDetail = lazy(() => import('./admin/AdminCustomers').then((module) => ({ default: module.AdminCustomerDetail })))
+const AdminCustomers = lazy(() => import('./admin/AdminCustomers').then((module) => ({ default: module.AdminCustomers })))
+const AdminOrderDetail = lazy(() => import('./admin/AdminOrders').then((module) => ({ default: module.AdminOrderDetail })))
+const AdminOrders = lazy(() => import('./admin/AdminOrders').then((module) => ({ default: module.AdminOrders })))
 
 function ScrollToTop() {
   const { pathname } = useLocation()
@@ -41,7 +45,7 @@ export default function App() {
           <ScrollToTop />
           <Routes>
             <Route element={<PrivateRoute />}>
-              <Route path="admin" element={<AdminLayout />}>
+              <Route path="admin" element={<Suspense fallback={<p role="status">Chargement…</p>}><AdminLayout /></Suspense>}>
                 <Route index element={<AdminDashboard />} />
                 <Route path="produits" element={<AdminProducts />} />
                 <Route path="categories" element={<AdminCategories />} />
@@ -62,8 +66,8 @@ export default function App() {
               <Route element={<PrivateRoute />}>
                 <Route path="profil" element={<Profile />} />
                 <Route path="panier" element={<CartPage />} />
-                <Route path="checkout" element={<Checkout />} />
-                <Route path="paiement/:id/:outcome" element={<PaymentPage />} />
+                <Route path="checkout" element={<Suspense fallback={<p role="status">Chargement…</p>}><Checkout /></Suspense>} />
+                <Route path="paiement/:id/:outcome" element={<Suspense fallback={<p role="status">Chargement…</p>}><PaymentPage /></Suspense>} />
                 <Route path="commande/confirmation/:id" element={<OrderDetail confirmation />} />
                 <Route path="mes-commandes" element={<Orders />} />
                 <Route path="mes-commandes/:id" element={<OrderDetail />} />

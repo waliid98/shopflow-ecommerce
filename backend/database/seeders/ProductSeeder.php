@@ -30,7 +30,7 @@ class ProductSeeder extends Seeder
                     'category_id' => $category->id,
                     'name' => $item['name'],
                     'slug' => $item['slug'],
-                    'description' => 'High-quality ' . $item['name'],
+                    'description' => 'High-quality '.$item['name'],
                     'price' => $item['price'],
                     'stock' => $item['stock'],
                     'image' => null,

@@ -27,7 +27,7 @@ AgriNova is a Moroccan agricultural storefront built with Laravel and React. It 
 
 ## Local setup
 
-Install PHP 8.3 or later with the project extensions, including `pdo_mysql` for the application and `pdo_sqlite` for tests. Use Composer 2, MySQL, and Node.js 24 LTS with npm.
+Install PHP 8.4.1 or later for the locked dependencies, with `pdo_mysql` for the application and `pdo_sqlite` for tests. Use Composer 2, MySQL, and Node.js 24 LTS with npm.
 
 ```sh
 git clone https://github.com/waliid98/shopflow-ecommerce.git
@@ -253,10 +253,11 @@ Each run writes 21 full-page screenshots (home, catalog, product, cart, sign-in,
 
 | Check | Result |
 | --- | --- |
-| MySQL migrations | 9 applied locally, including both cart migrations |
-| Laravel | 17 tests passed, 177 assertions |
+| MySQL migrations | 14 applied locally, including cart, orders, reviews and payments |
+| Laravel | 45 tests passed, 607 assertions on SQLite in memory |
 | React | ESLint and Vite production build passed |
 | Playwright in Microsoft Edge | 24 checks passed, including all 16 cart scenarios, the AgriNova home and catalog check, three viewport checks, browser diagnostics, and fixture cleanup |
+| Other Playwright suites in Microsoft Edge and MySQL | Checkout, administration, reviews and simulated Stripe payments all passed on the audit branch, including the two-worker contention checks |
 | Viewports | Desktop 1440 × 900, tablet 768 × 1024, mobile 375 × 812 |
 | Network and console | Stock overflow produced the expected HTTP 422. No unexpected API or asset failures and no JavaScript exceptions |
 
@@ -273,6 +274,12 @@ Use the same three servers as the checkout checks (Vite on 5173 and Laravel on 8
 ### Reviews on MySQL and Edge
 
 With migrations applied and Vite plus both Laravel processes running as for the checkout checks, run `npm run test:e2e:reviews` from `frontend/`. It checks eligibility, numeric validation, concurrent submissions across both processes, moderation, changes to public statistics, the catalog filter, and customer/admin deletion. It saves nine screenshots and a JSON report under the ignored `cart-validation/reviews-<timestamp>/` directory. Only isolated test purchases, users and reviews are created and cleaned up. Allow the login rate-limit window to expire between browser suites when needed.
+
+## Security and performance audit
+
+The audit branch passed 45 Laravel tests (607 assertions), Pint, ESLint and the Vite production build. Composer and npm reported zero outstanding advisories after the updates. The Microsoft Edge and MySQL suites passed for the catalog, cart, checkout, administration, reviews and simulated payments.
+
+Dashboard queries fell from 14 to 10. Initial JavaScript fell from 127.62 to 119.29 kB gzip and initial CSS from 7.20 to 5.50 kB gzip. The [audit report](docs/security-performance-audit.md) records the local benchmarks, security settings and remaining validation for external Stripe, representative load, Lighthouse and in-depth accessibility.
 
 ## Roadmap
 

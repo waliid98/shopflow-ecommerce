@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
+import { Suspense, useState } from 'react'
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { ArrowLeft, Boxes, ClipboardList, LayoutDashboard, LogOut, Menu, MessageSquareText, PanelLeftClose, PanelLeftOpen, ShoppingBag, Users } from 'lucide-react'
 import { useAuth } from '../auth-context'
 import './admin.css'
@@ -16,6 +16,7 @@ const destinations = [
 export default function AdminLayout() {
   const { user, signOut } = useAuth()
   const navigate = useNavigate()
+  const { pathname } = useLocation()
   const [collapsed, setCollapsed] = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
   const [error, setError] = useState('')
@@ -75,7 +76,9 @@ export default function AdminLayout() {
       </aside>
       <main id="admin-contenu" className="admin-main" tabIndex={-1}>
         <div className="admin-topline"><span>Administration</span><span>{user.name}</span></div>
-        <Outlet />
+        <Suspense key={pathname} fallback={<p className="notice" role="status">Chargement…</p>}>
+          <Outlet />
+        </Suspense>
       </main>
     </div>
   )

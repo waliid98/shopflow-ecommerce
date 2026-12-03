@@ -21,7 +21,7 @@ use Illuminate\Support\Facades\Route;
 Route::get('/health', function () {
     return response()->json([
         'status' => 'success',
-        'message' => 'ShopFlow API is running',
+        'message' => 'AgriNova API is running',
     ]);
 });
 

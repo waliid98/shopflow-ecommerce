@@ -67,6 +67,11 @@ class AdminDashboardTest extends TestCase
         $id = $product['id'];
         Storage::disk('public')->assertExists('product-images/'.basename($product['image']));
         $this->get($product['image'])->assertOk()->assertHeader('X-Content-Type-Options', 'nosniff');
+        $this->post("/api/admin/products/{$id}", [
+            '_method' => 'PATCH',
+            'image' => UploadedFile::fake()->createWithContent('image.png', '<svg xmlns="http://www.w3.org/2000/svg"/>'),
+        ], ['Accept' => 'application/json'])->assertUnprocessable()->assertJsonValidationErrors('image');
+        Storage::disk('public')->assertExists('product-images/'.basename($product['image']));
         $this->patchJson("/api/admin/products/{$id}", ['stock' => 3])->assertUnprocessable();
         $this->patchJson("/api/admin/products/{$id}", ['stock' => 3, 'expected_stock' => 10])->assertOk()->assertJsonPath('data.stock', 3);
         $this->patchJson("/api/admin/products/{$id}", ['stock' => 9, 'expected_stock' => 10])->assertConflict();
